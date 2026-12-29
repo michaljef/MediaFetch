@@ -2,319 +2,135 @@
 
 **Download. Organize. Enjoy.**
 
-A simple desktop application for downloading YouTube videos and music, managing your audio library, editing metadata and album covers, and preparing music for CD.
-
-Everything you need to download and manage your media, in one place.
+One window for downloading video and music, keeping a music library, converting, encoding and editing metadata.
+When you close it, nothing keeps running: no service, no tray icon.
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
-![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)
+![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Android-lightgrey)
 
----
-
+<p align="center"><img src="assets/home.png" width="90%" alt="Home page with a loaded video, quality and format options" /></p>
 <p align="center">
-  <img src="assets/downloader-preview.png" width="49%" />
-  <img src="assets/editor-preview.png" width="49%" />
+  <img src="assets/queue.png" width="49%" alt="Queue with downloads, encoding and conversion" />
+  <img src="assets/tags.png" width="49%" alt="Editing the tags of an album" />
 </p>
-
----
-
-## What can it do?
-
-### Download videos and music
-
-Download individual videos, entire playlists, albums and YouTube Music content.
-
-- Audio and video downloads.
-- Multiple format and quality options.
-- Playlist and album support.
-- Download selected playlist items.
-- Automatic metadata and album cover embedding.
-- Optional browser login or cookies for authenticated downloads.
-- Smart library organization and duplicate detection.
-- Remembers your previous settings.
-
-### Manage your music library
-
-Keep your music collection properly organized without needing a separate tagging application.
-
-- Edit titles, artists, albums and other metadata.
-- Add, replace or convert album covers.
-- Automatically look up missing track and disc numbers.
-- Edit individual tracks or entire albums at once.
-- Convert audio files between supported formats.
-- Preserve original files by default.
-
-### Prepare music for CD
-
-Prepare your music for audio CD burning, with automatic checks before export.
-
-- Export directly from your downloaded library.
-- FLAC or WAV output.
-- Automatic conversion to CD audio specifications (44.1 kHz, 16-bit, stereo).
-- Metadata and track number validation.
-- Warnings for duplicate track numbers and oversized playlists.
-
----
-
-## Getting started
-
-### Installation and launch
-
-No complicated manual setup is required. The launcher checks for dependencies, installs anything missing and starts the application.
-
-| System | How to start |
-|---|---|
-| Windows | Double-click `launch.bat` |
-| Linux / macOS | Run `chmod +x launch.sh && ./launch.sh` |
-
-To update the underlying libraries (recommended if downloads suddenly stop working), run the launcher with the `update` argument:
-
-```bash
-./launch.sh update
-```
-
-On Windows:
-
-```bat
-launch.bat update
-```
-
-### Requirements
-
-- Python 3.10+ with Tkinter
-- FFmpeg (including ffprobe)
-- Deno or a recent Node.js
-- Python packages listed in `engine/requirements.txt`
-
-The launcher can install system dependencies automatically:
-
-- Windows: winget
-- macOS: Homebrew
-- Linux: apt, dnf, pacman, zypper or apk
-
----
+<p align="center">
+  <img src="assets/tools.png" width="49%" alt="Tools" />
+  <img src="assets/library.png" width="49%" alt="Library" />
+</p>
 
 ## Download
 
-The main feature of MediaFetch.
+Get the latest version on the [Releases](https://github.com/michaljef/MediaFetch/releases) page.
 
-Paste one or more links (one per line), choose what you want to download and let the application handle the rest.
-
-Supported sources include YouTube videos, playlists, albums and YouTube Music.
-
-### Basic workflow
-
-1. Paste your links into the input field.
-2. Choose Audio or Video.
-3. Select the desired format or resolution.
-4. Configure metadata, covers and other options.
-5. Click **Download**.
-
-Your last-used settings are automatically remembered.
-
-### Audio quality
-
-The `best` audio format avoids unnecessary re-encoding and preserves the best available source quality.
-
-Keep in mind that selecting a higher bitrate cannot improve the original audio quality.
-
-### Login and cookies
-
-Login is optional. You can authenticate using either:
-
-- A supported browser profile.
-- A manually exported `cookies.txt` file.
-
-The application includes a cookie verification function and an integrated explanation of how to export cookies.
-
-Higher Premium audio quality requires an active YouTube Premium account.
-
-**Windows note:** Firefox is generally the most reliable browser source. Chrome and Edge often prevent cookie reading on Windows.
-
-> **Security warning:** Cookies provide access to your account. If you enable Remember cookies, an unencrypted copy is stored in `.cache/`. Never share this folder or commit it to a public repository. Using your main account with yt-dlp may also result in account restrictions. Consider using a secondary account.
-
-### Library organization
-
-Choose between two organization modes.
-
-**Standard mode (default)**
-
-- Playlists and albums are stored in `albums-playlists/<name>/`.
-- Individual tracks are stored in `individually/`.
-- Downloaded tracks include their playlist position and title in the filename.
-
-**Smart organization**
-
-- Tracks are placed into their actual album folders whenever album information is available.
-- Tracks without album information are grouped into a folder named after the playlist.
-- Regular playlists also receive an M3U8 playlist file and an associated cover in `_Playlists/`.
-
-In both modes, playlist positions are never incorrectly written as track numbers.
-
-### Duplicate detection and existing files
-
-MediaFetch keeps track of downloaded files using video IDs and a library index (`downloaded/.library.json`).
-
-Existing files are checked for:
-
-- File type and format.
-- Audio or video quality.
-- File integrity.
-
-Standard mode checks the target folder, while Smart mode checks the entire library.
-
-Unsuitable existing files are preserved, and new downloads receive a filename suffix. Damaged files are renamed with a `.broken` extension.
-
-**Force re-download** allows you to overwrite an existing file with the same name.
-
-If a download fails or is interrupted, the application merges the partial result into the existing M3U8 playlist instead of shortening it. Simply run the same link again to resume updating the library. Already downloaded tracks are not downloaded again.
-
----
-
-## Metadata & covers
-
-A built-in audio editor for maintaining your music collection.
-
-Add individual files or entire folders and edit their metadata directly.
-
-### Supported formats
-
-MP3, M4A, FLAC, OPUS, OGG and WAV.
-
-### Editing features
-
-- Edit metadata for multiple tracks simultaneously.
-- Apply changes to all selected tracks, or to all tracks when nothing is selected.
-- Empty fields leave existing values unchanged.
-- Double-click individual tracks to override their metadata (marked with `*`).
-- Album mode keeps shared album information when switching between tracks.
-- Sort tracks by album and track number when available.
-
-### Track and disc numbering
-
-Missing track and disc numbers can be automatically looked up through the public Deezer API. No API key is required.
-
-Matching uses the track title, artist, album and duration. Only the missing number is written, while existing values are preserved.
-
-Files that could not be matched are listed in a warning.
-
-**Privacy note:** Track titles and artist names are sent to Deezer for matching. Please review its terms of use.
-
-### Album covers
-
-Add or replace album artwork. Images are automatically converted to square JPEG covers, using cropping or padding as needed.
-
-WAV files do not support embedded covers.
-
-### Saving and conversion
-
-- **Save over the originals:** Allows Save to overwrite the original files.
-- **Convert all to:** Converts all files being saved to the selected format.
-- By default, originals remain untouched.
-- Edited files are saved in `output/edited/`.
-- Previously edited files with the same name are overwritten.
-
----
-
-## CD export
-
-Prepare your music for burning to an audio CD.
-
-You can export directly from your downloaded library or add your own files and folders.
-
-Double-click a library folder to select it. A ★ indicates a folder used in the current session.
-
-### Export formats
-
-| Format | Features |
+| System | How to start |
 |---|---|
-| FLAC (default) | Preserves metadata and album covers |
-| WAV | Limited metadata support, no embedded covers |
+| Windows | Unpack the ZIP and start `MediaFetch.exe` |
+| Android 10+ | Install the `arm64-v8a` APK. No Termux needed |
+| Linux, macOS | Run it from the source code, see below. Not tested there yet |
 
-All exported audio is converted to:
+### From the source code
 
-- 44.1 kHz sample rate
-- 16-bit resolution
-- Stereo
+You need Python 3.10 or newer. Start `launch.bat` on Windows or `./launch.sh` on Linux and macOS.
+The launcher creates `.venv` and installs the packages by itself.
 
-### Automatic checks
+| Option | What it does |
+|---|---|
+| `--console` | keeps a terminal open with the output |
+| `--reinstall` | installs the packages again |
 
-Before exporting, MediaFetch checks for:
+### Helper programs
 
-- Missing metadata.
-- Duplicate track numbers.
-- Playlists exceeding the 80-minute CD capacity.
+**Settings → Components** finds them on your system and can install the missing ones:
 
-Long playlists can be split across multiple discs.
+| Program | Used for | Needed |
+|---|---|---|
+| FFmpeg | joining, conversion, tags, covers | yes |
+| Deno or Node.js | without it YouTube offers only some formats | recommended |
+| HandBrakeCLI | video encoder | no |
+| ExifTool | metadata of photos, videos and PDFs | no |
+| c2patool | content origin records (C2PA) | no |
 
-Warnings can be disabled and restored using **Reset warnings**.
+## What it can do
 
-**Note:** MediaFetch prepares the audio files. Actual CD burning is done using your preferred disc-burning software.
+- **Home**: a link or a search, preview, choice of quality, codec, subtitles, a part of the video and playlist items.
+  Metadata and the cover can be edited **before the download**.
+- **Music**: Standard layout (a folder per playlist) or Smart (by album, no duplicates), M3U8 playlists, track numbers from Deezer.
+  It uses the same `.library.json` index as the original MediaFetch.
+- **Queue**: downloads, conversions, encoding and tag edits in one place, with pause and history. Unfinished jobs are still there after a restart, paused.
+- **Library**: downloaded folders, duplicates, syncing a playlist with its source. It never deletes files.
+- **Tools**: converter, HandBrake encoder with profiles, music tags, file metadata with backup and undo, images (conversion, Discord version, ZIP),
+  format inspector, CD export with an 80-minute check.
+- **Log**: live output that can be saved to a file. Cookies are never written to it.
 
----
+Ctrl+K searches pages, tools and links. A file or a link can be dropped anywhere in the window.
 
-## File structure
+## Updating yt-dlp
 
-The output folders are organized automatically and can be customized for audio and video separately.
+**Settings → Components → Check.** It works in the packaged application too: the new version is downloaded from PyPI, its checksum is verified
+and it is used immediately, without a restart. You can always go back to the bundled version.
 
-```text
-output/
-├── audio/
-│   ├── downloaded/
-│   │   ├── albums-playlists/
-│   │   └── individually/
-│   ├── edited/
-│   └── cd-export/
-│
-└── video/
-    ├── playlists/
-    └── individually/
+## Android
+
+<p align="center">
+  <img src="assets/android-home.png" width="30%" alt="Android: a loaded video" />
+  <img src="assets/android-settings.png" width="30%" alt="Android: settings" />
+</p>
+
+A separate native app (Kotlin, Compose) in [android](android/). Python, yt-dlp and FFmpeg are inside and yt-dlp updates itself.
+It downloads video, audio and playlists, accepts links shared from other apps, edits metadata before the download, converts and edits tags.
+Results go to `Downloads/MediaFetch`. The notification and its service exist only while something is being downloaded.
+
+## Languages
+
+English and Czech are complete. Slovak, German and Polish are prepared and wait for translators. The language follows the system and can be changed in
+**Settings → General** without a restart. The desktop and the Android app share the same translations.
+
+**You can help without knowing programming:** [CONTRIBUTING_TRANSLATIONS.md](CONTRIBUTING_TRANSLATIONS.md).
+
+## Where the data is
+
+| Started | Folder |
+|---|---|
+| from the source code | `.cache` in the project |
+| packaged, Windows | `%APPDATA%\MediaFetch` |
+| packaged, macOS | `~/Library/Application Support/MediaFetch` |
+| packaged, Linux | `~/.local/share/MediaFetch` |
+
+`MEDIAFETCH_HOME` sets another one. Settings and the library of the original version can be taken over in **Settings → General**.
+
+> **Security warning:** cookies give access to your account. A remembered copy is stored **unencrypted** in the data folder: whoever gets it is signed in as you.
+> Using your main account with yt-dlp may also lead to its restriction. Consider a secondary one.
+
+## Limitations
+
+- DRM-protected content cannot be downloaded.
+- Chrome and Edge encrypt cookies on Windows. Firefox or a `cookies.txt` file is more reliable.
+
+## Development
+
+```
+python -m pip install -r requirements-dev.txt
+python -m pytest tests
+python localization/translations.py check
+python packaging/build.py
 ```
 
-In Smart organization mode, additional `_Playlists/` folders contain M3U8 playlists and associated covers.
+The last command builds `dist/MediaFetch`, starts the finished program, tries a yt-dlp update in it and packs a ZIP. Build on the system you build for.
+The Android app: `cd android`, then `./gradlew assembleDebug`. Pushing a tag such as `v2.0.0` builds and publishes a release.
 
-When upgrading from an older version, move the previous `output/downloaded` folder into `output/audio/`.
+| Where | What |
+|---|---|
+| `mediafetch/core` | downloading, library, conversion, metadata, queue. Must not import Qt |
+| `mediafetch/ui` | connects the core with the window |
+| `mediafetch/qml` | the look: `kit` has shared controls, `pages` the pages |
+| `localization` | translations, the tool for them and the glossary |
+| `tests/shots.py` | screenshots of all pages; `--long` checks the layout with longer texts |
 
----
-
-## Troubleshooting
-
-### YouTube downloads suddenly stop working
-
-First, try updating the underlying libraries:
-
-```bash
-./launch.sh update
-```
-
-Also make sure Deno or Node.js is installed and available.
-
-### Windows Explorer displays an old album cover
-
-Check the embedded cover in VLC first. If it is correct, clear the Windows thumbnail cache using Disk Cleanup.
-
-Explorer may not display album covers for OPUS and OGG files.
-
-### Something else isn't working?
-
-Check the log displayed at the bottom of the application window.
-
-The current session log is stored in:
-
-```text
-.cache/latest.log
-```
-
-Use **Save Log** to create a timestamped copy.
-
-Logs may contain file names and paths, so review them before sharing.
-
----
+Tests that need the internet or HandBrake are turned on with `MEDIAFETCH_TEST_NET=1` and `MEDIAFETCH_TEST_TOOLS=<folders with the programs>`.
 
 ## Disclaimer
 
-MediaFetch is an independent media downloading and management tool built around [yt-dlp](https://github.com/yt-dlp/yt-dlp).
-
+MediaFetch is an independent tool built around [yt-dlp](https://github.com/yt-dlp/yt-dlp).
 It is not affiliated with, endorsed by, or officially connected to YouTube, Google, or any other content platform.
 
 **You are solely responsible for how you use this software.**
@@ -326,14 +142,15 @@ It is not affiliated with, endorsed by, or officially connected to YouTube, Goog
 
 The developer does not encourage or condone copyright infringement, unauthorized distribution or misuse.
 
-This project is provided **"AS IS"**, without warranty of any kind. To the extent permitted by applicable law, the developer is not responsible for any misuse, damages, claims or legal consequences arising from its use.
+This project is provided **"AS IS"**, without warranty of any kind. To the extent permitted by applicable law, the developer is not responsible for any misuse,
+damages, claims or legal consequences arising from its use.
 
 ### Third-party components
 
-MediaFetch relies on external software and libraries, each subject to its own licenses and terms:
+Each has its own licence and terms: [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org/legal.html), [HandBrake](https://github.com/HandBrake/HandBrake),
+[Qt for Python](https://doc.qt.io/qtforpython-6/), [Mutagen](https://github.com/quodlibet/mutagen), [Pillow](https://github.com/python-pillow/Pillow),
+[pikepdf](https://github.com/pikepdf/pikepdf), [ExifTool](https://exiftool.org/), [c2patool](https://github.com/contentauth/c2pa-rs), [Deno](https://github.com/denoland/deno), [Node.js](https://github.com/nodejs/node).
 
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp)
-- [FFmpeg](https://ffmpeg.org/legal.html)
-- [Mutagen](https://github.com/quodlibet/mutagen)
-- [Pillow](https://github.com/python-pillow/Pillow)
-- [Deno](https://github.com/denoland/deno) / [Node.js](https://github.com/nodejs/node)
+The Android app contains [youtubedl-android](https://github.com/JunkFood02/youtubedl-android) and is therefore distributed under [GPL-3.0](android/LICENSE).
+
+Screenshots show *Big Buck Bunny* (c) Blender Foundation, CC BY 3.0.
