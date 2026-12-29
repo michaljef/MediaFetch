@@ -35,6 +35,8 @@ def main():
     if not result["ok"]:
         sys.exit("The finished application did not pass its self-test.")
     name = f"MediaFetch-{__version__}-{platform.system().lower()}-{platform.machine().lower()}"
+    if "--no-archive" in sys.argv:  # packaging/linux makes its own packages from the folder
+        return
     print(shutil.make_archive(str(DIST / name), "zip" if os.name == "nt" else "gztar", DIST, "MediaFetch"))
 
 

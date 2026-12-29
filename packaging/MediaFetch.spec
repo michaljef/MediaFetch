@@ -28,9 +28,11 @@ a = Analysis([str(ROOT / "packaging" / "start.py")], pathex=[str(ROOT)], datas=d
              excludes=["tkinter", "pytest", "PyInstaller", "PySide6.QtWebEngineCore", "PySide6.QtDesigner"])
 UNUSED = ("Qt6Quick3D", "Qt6Designer", "Qt6Test", "Qt6Sql", "Qt6Help", "Qt6QuickTest", "Qt6Bluetooth", "Qt6VirtualKeyboard")
 a.binaries = [b for b in a.binaries if not any(u in b[0] for u in UNUSED)]
+if sys.platform.startswith("linux"):  # graphics drivers of a newer system need its own, newer C++ library
+    a.binaries = [b for b in a.binaries if not b[0].startswith(("libstdc++.so", "libgcc_s.so"))]
 a.datas = [d for d in a.datas if "translations" not in d[0] and "__pycache__" not in d[0]]
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, exclude_binaries=True, name="MediaFetch", console=False, icon=str(PACKAGE / "assets" / "icon.ico"))
 coll = COLLECT(exe, a.binaries, a.datas, name="MediaFetch")
 if sys.platform == "darwin":
-    app = BUNDLE(coll, name="MediaFetch.app", bundle_identifier="app.mediafetch")
+    app = BUNDLE(coll, name="MediaFetch.app", bundle_identifier="cz.atrixx.michaljef.mediafetch")

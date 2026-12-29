@@ -9,6 +9,7 @@ from pathlib import Path
 os.environ["MEDIAFETCH_HOME"] = tempfile.mkdtemp(prefix="mediafetch-test-")  # never touch real data
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest  # noqa: E402
 
 from mediafetch.core import deps, logs  # noqa: E402
@@ -16,6 +17,13 @@ from mediafetch.core.jobs import Context, Job  # noqa: E402
 
 logs.start()
 deps.configure([d for d in os.environ.get("MEDIAFETCH_TEST_TOOLS", "").split(os.pathsep) if d])
+
+
+@pytest.fixture(scope="session")
+def qt():
+    """The only Qt application of the whole run, there cannot be two."""
+    from PySide6.QtGui import QGuiApplication
+    return QGuiApplication(["test"])
 
 
 @pytest.fixture(scope="session")

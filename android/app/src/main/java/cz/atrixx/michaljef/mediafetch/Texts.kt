@@ -1,4 +1,4 @@
-package app.mediafetch
+package cz.atrixx.michaljef.mediafetch
 
 import android.content.Context
 import androidx.compose.runtime.*

@@ -1,5 +1,6 @@
 """Where things live. MEDIAFETCH_HOME overrides the data folder (tests, portable use)."""
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -35,9 +36,22 @@ def ensure():
         ignore.write_text("*\n", "utf-8")
 
 
+def _downloads() -> Path:
+    """Linux translates the folder name and a sandbox only allows the real one."""
+    if sys.platform.startswith("linux"):
+        config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "user-dirs.dirs"
+        try:
+            found = re.search(r'^XDG_DOWNLOAD_DIR="(.+)"', config.read_text("utf-8"), re.M)
+        except (OSError, UnicodeDecodeError):
+            found = None
+        if found:
+            return Path(found[1].replace("$HOME", str(Path.home())))
+    return Path.home() / "Downloads"
+
+
 def default_output() -> Path:
     """Existing installs keep ROOT/output, new ones use the Downloads folder."""
     legacy = ROOT / "output"
     if not FROZEN and legacy.is_dir():
         return legacy
-    return Path.home() / "Downloads" / "MediaFetch"
+    return _downloads() / "MediaFetch"

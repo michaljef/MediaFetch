@@ -1,4 +1,4 @@
-package app.mediafetch
+package cz.atrixx.michaljef.mediafetch
 
 import android.graphics.BitmapFactory
 import android.util.LruCache

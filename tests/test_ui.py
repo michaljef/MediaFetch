@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QCoreApplication, QLocale
+from PySide6.QtCore import QLocale
 
 from mediafetch.core import jobs, text
 from mediafetch.core.text import Size, join, translate
@@ -19,11 +19,9 @@ import translations  # noqa: E402
 
 
 @pytest.fixture
-def language():
-    app = QCoreApplication.instance() or QCoreApplication([])
+def language(qt):
     yield i18n.use
     i18n.use("en")
-    del app
 
 
 def test_translation_files_are_valid_and_current(capsys):

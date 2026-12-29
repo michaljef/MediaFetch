@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from mediafetch.core import convert, deps, downloader, extractor, filemeta, handbrake, images, jobs, logs, ytdlp
+from mediafetch.core import convert, deps, downloader, extractor, filemeta, handbrake, images, jobs, logs, paths, ytdlp
 from mediafetch.core.audio import tags
 from mediafetch.core.config import DEFAULTS, Config
 from mediafetch.core.util import UserError, parse_rate, parse_time
@@ -189,6 +189,14 @@ def test_images_like_stahovac(tmp_path, media, server, ctx):
 
 
 needs_handbrake = pytest.mark.skipif(not deps.find("HandBrakeCLI"), reason="HandBrakeCLI not installed")
+
+
+def test_linux_downloads_folder_is_translated(tmp_path, monkeypatch):
+    monkeypatch.setattr(paths.sys, "platform", "linux")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    assert paths._downloads() == Path.home() / "Downloads"
+    (tmp_path / "user-dirs.dirs").write_text('XDG_MUSIC_DIR="$HOME/Hudba"\nXDG_DOWNLOAD_DIR="$HOME/Stažené"\n', "utf-8")
+    assert paths._downloads() == Path.home() / "Stažené"
 
 
 @needs_handbrake

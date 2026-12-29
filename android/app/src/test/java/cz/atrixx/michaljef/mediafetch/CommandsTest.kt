@@ -1,4 +1,4 @@
-package app.mediafetch
+package cz.atrixx.michaljef.mediafetch
 
 import org.junit.Assert.*
 import org.junit.Test

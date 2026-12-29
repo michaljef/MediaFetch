@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=MediaFetch
+Comment=Download, organize, convert and encode media
+Comment[cs]=Stahování, správa, převod a enkódování médií
+Exec=mediafetch
+Icon=cz.atrixx.michaljef.mediafetch
+Terminal=false
+Categories=AudioVideo;Network;Qt;
+Keywords=download;video;music;youtube;yt-dlp;converter;tags;
+StartupWMClass=cz.atrixx.michaljef.mediafetch
