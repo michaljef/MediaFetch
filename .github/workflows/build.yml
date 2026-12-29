@@ -39,7 +39,10 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg libegl1 libgl1 libxkbcommon-x11-0 libdbus-1-3 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libxcb-util1
       - run: python -m pip install -r requirements-dev.txt
       - run: python localization/translations.py compile
-      - run: python -m pytest -q tests
+      - name: Tests
+        run: |  # the end of a failed run is shown on the summary page
+          set -o pipefail
+          python -m pytest -q --tb=short tests 2>&1 | tee tests.log || { echo "::error title=Tests::$(tail -c 6000 tests.log | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"; exit 1; }
       - run: python packaging/build.py --no-archive
       - run: sh packaging/linux/deb.sh
       - run: tar -C dist -cf dist/app.tar MediaFetch  # keeps the executable bits
@@ -71,7 +74,7 @@ jobs:
       - run: |
           export HOME=/tmp/home QT_QPA_PLATFORM=xcb; mkdir -p $HOME
           xvfb-run -a mediafetch --self-test /tmp/report.json; code=$?
-          cat /tmp/report.json; exit $code
+          echo "::notice title=Self-test::$(cat /tmp/report.json)"; exit $code
 
   flatpak:
     needs: linux
@@ -92,7 +95,7 @@ jobs:
       - run: |
           flatpak install --user -y dist/*.flatpak
           xvfb-run -a dbus-run-session flatpak run --env=QT_QPA_PLATFORM=xcb cz.atrixx.michaljef.mediafetch --self-test "/var/tmp/report.json" || code=$?
-          cat ~/.var/app/cz.atrixx.michaljef.mediafetch/cache/tmp/report.json || true
+          echo "::notice title=Self-test::$(cat ~/.var/app/cz.atrixx.michaljef.mediafetch/cache/tmp/report.json)"
           flatpak run --command=sh cz.atrixx.michaljef.mediafetch -c 'ffmpeg -v error -f lavfi -i testsrc=d=1 -f lavfi -i sine=d=1 -c:v libx264 -c:a libmp3lame /tmp/x.mkv && ls -l /tmp/x.mkv && deno --version'
           exit ${code:-0}
       - uses: actions/upload-artifact@v4
