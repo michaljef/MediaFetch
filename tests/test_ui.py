@@ -20,10 +20,10 @@ import translations  # noqa: E402
 
 @pytest.fixture
 def language():
-    app = QCoreApplication.instance() or QCoreApplication([])
+    app = QCoreApplication([])
     yield i18n.use
     i18n.use("en")
-    del app
+    app.shutdown()  # test_window.py starts the real application in the same process
 
 
 def test_translation_files_are_valid_and_current(capsys):
