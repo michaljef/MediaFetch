@@ -73,8 +73,8 @@ jobs:
       - run: desktop-file-validate /usr/share/applications/cz.atrixx.michaljef.mediafetch.desktop
       - run: |
           export HOME=/tmp/home QT_QPA_PLATFORM=xcb; mkdir -p $HOME
-          xvfb-run -a mediafetch --self-test /tmp/report.json; code=$?
-          echo "::notice title=Self-test::$(cat /tmp/report.json)"; exit $code
+          code=0; xvfb-run -a mediafetch --self-test /tmp/report.json 2>/tmp/err.txt || code=$?
+          echo "::notice title=Self-test::exit $code $(cat /tmp/report.json) $(tail -c 1500 /tmp/err.txt | tr '\n' ' ')"; exit $code
 
   flatpak:
     needs: linux

@@ -24,7 +24,7 @@ Installed-Size: $(du -sk "$root/opt" | cut -f1)
 Section: video
 Priority: optional
 Homepage: https://github.com/michaljef/MediaFetch
-Depends: libc6 (>= 2.35), libegl1, libgl1, libfontconfig1, ffmpeg
+Depends: libc6 (>= 2.35), libstdc++6, libgcc-s1, libegl1, libgl1, libfontconfig1, ffmpeg
 Recommends: nodejs
 Suggests: handbrake-cli, libimage-exiftool-perl
 Description: Download, organize, convert and encode media
