@@ -1,0 +1,28 @@
+module kit
+singleton Theme 1.0 Theme.qml
+Icon 1.0 Icon.qml
+Btn 1.0 Btn.qml
+Field 1.0 Field.qml
+Area 1.0 Area.qml
+Select 1.0 Select.qml
+Toggle 1.0 Toggle.qml
+Tick 1.0 Tick.qml
+Segmented 1.0 Segmented.qml
+Chip 1.0 Chip.qml
+Card 1.0 Card.qml
+Fold 1.0 Fold.qml
+Line 1.0 Line.qml
+T 1.0 T.qml
+Bar 1.0 Bar.qml
+Cover 1.0 Cover.qml
+Screen 1.0 Screen.qml
+Empty 1.0 Empty.qml
+Note 1.0 Note.qml
+Sheet 1.0 Sheet.qml
+Drop 1.0 Drop.qml
+FileRows 1.0 FileRows.qml
+FolderField 1.0 FolderField.qml
+Knob 1.0 Knob.qml
+MetaEditor 1.0 MetaEditor.qml
+Entries 1.0 Entries.qml
+Scroll 1.0 Scroll.qml

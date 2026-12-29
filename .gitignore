@@ -1,0 +1,16 @@
+.venv/
+.cache/
+__pycache__/
+build/
+dist/
+output/
+graphify-out/
+*.log
+cookies.txt
+android/.gradle/
+android/.kotlin/
+android/**/build/
+android/local.properties
+*.apk
+*.jks
+localization/compiled/
