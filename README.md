@@ -24,15 +24,20 @@ The launcher checks for dependencies, installs missing ones and starts the app. 
 ## Folders
 
 ```
-engine/            main.py, extras.py, requirements.txt
-output/
-  downloaded/      <playlist or album>/ or individually/
-  edited/          <album>/ or individually/
-  cd-export/       <album> or mix/ (disc-1, disc-2 ... when split)
-.cache/            settings and optional cookies
+output/audio/                     (changeable: Audio folder)
+  downloaded/albums-playlists/    <album or playlist>/
+      _Playlists/                 <playlist>.m3u8 + .jpg (smart mode)
+  downloaded/individually/
+  edited/   cd-export/
+output/video/                     (changeable: Video folder)
+  playlists/<playlist>/   individually/
 ```
 
-The output folder can be changed at the top of the window.
+Upgrading: move the old `output/downloaded` into `output/audio/`.
+
+## Track and disc numbers
+
+Missing numbers are looked up in the public [Deezer API](https://developers.deezer.com/api) (no key needed) by title, artist, album and length. Only the plain number is written and existing values are kept. Title and artist are sent to Deezer; check its terms of use. Files that could not be numbered are listed in a warning.
 
 ## Download
 
@@ -50,8 +55,22 @@ Login is optional. Pick a browser, or `cookies.txt` and select the file. The **[
 > [!WARNING]
 > Cookies give access to your account. "Remember cookies" stores an **unencrypted** copy in `.cache/`. Never share or commit it. Using an account with yt-dlp can get it restricted, so consider a secondary one.
 
+### Organization
+
+**Standard (default):** playlists and albums go to `albums-playlists/<name>/N - title [id]`, singles to `individually/`.
+
+**Smart organization:** tracks go to their real album folder (without an album tag, to a folder named after the playlist), and regular playlists also get an M3U8 in `_Playlists/`.
+
+In both modes a playlist position is never written as a track number.
+
+**Existing files** are detected by video ID and checked for type, format, quality and integrity (index: `downloaded/.library.json`). Standard mode looks in the target folder, smart mode in the whole library. An unsuitable file is kept and the new one gets a suffix. A damaged one is renamed to `.broken`. **Force re-download** overwrites the file with the same name.
+
+A partial or failed run merges into the existing M3U8 and does not shorten it. Run the same link again to update it; existing tracks are not downloaded.
+
 ## Metadata & covers
 
+- **Look up numbers** writes missing track/disc numbers straight into the files (after a confirmation), not into the form.
+- "Save over the originals" makes **Save** overwrite the source files.
 - Add files or folders (mp3, m4a, flac, opus, ogg, wav). Tracks are sorted by album and track number when available.
 - Form values apply to all selected tracks, or to all tracks if none is selected. Empty fields stay unchanged.
 - Double-click a track to override its values (marked `*`).
@@ -62,6 +81,8 @@ Login is optional. Pick a browser, or `cookies.txt` and select the file. The **[
 
 ## CD export
 
+Output goes to `audio/cd-export/`.
+
 Double-click a folder in the library (★ = current session) or add your own files and folders. Export produces 44.1 kHz / 16-bit stereo:
 
 - **FLAC** (default) keeps tags and cover.
@@ -70,6 +91,8 @@ Double-click a folder in the library (★ = current session) or add your own fil
 The app warns about missing metadata, duplicate track numbers and playlists longer than 80 minutes (which can be split into discs). Warnings can be turned off and restored with **Reset warnings**. The app prepares files only; burn them with your usual software.
 
 ## Troubleshooting
+
+The current session log is in `.cache/latest.log`; **Save Log** keeps a timestamped copy next to it. Logs contain file names and paths, so check them before sharing.
 
 <details>
 <summary>YouTube downloads fail</summary>

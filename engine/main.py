@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """YT Downloader, tag editor and CD exporter. Start with launch.bat or launch.sh."""
-import base64, os, queue, shutil, subprocess, sys, tempfile, threading
+import base64, os, queue, shutil, subprocess, sys, tempfile, threading, weakref
+from datetime import datetime
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
@@ -21,10 +22,24 @@ except ImportError as e:
 from extras import (clock, cookie_help, embedded_cover, transcode,
                     AUDIO_EXT, CACHE, NOWIN, ROOT, CDTab, folder_files, load_settings,
                     read_tags, safe, save_settings, sort_tracks)
+from organizer import OUTTMPL, Session
+
+PROCESSES = weakref.WeakSet()
+_popen_init = yt_dlp.utils.Popen.__init__
+
+
+def _tracked_popen(self, *args, **kwargs):
+    _popen_init(self, *args, **kwargs)
+    PROCESSES.add(self)
+
+
+yt_dlp.utils.Popen.__init__ = _tracked_popen
+import lookup
+from extras import ask, counter, show_folder
 
 TEST_URL = "https://youtu.be/dQw4w9WgXcQ"
 FIELDS = [("title", "Title"), ("artist", "Artist"), ("album_artist", "Album artist"),
-          ("album", "Album"), ("date", "Year"), ("genre", "Genre"), ("track", "Track number")]
+          ("album", "Album"), ("date", "Year"), ("genre", "Genre"), ("track", "Track number"), ("disc", "Disc number")]
 
 
 class Cfg(dict):
@@ -41,12 +56,8 @@ def build_opts(c, log, hook):
     audio = c["mode"] == "Audio"
     pps, opts = [], {}
     actions = [(MetadataParserPP.Actions.INTERPRET, src, rx) for src, rx in [
-        ("%(track_number,playlist_index|)s", r"(?P<track_number>\d+)"),
         ("%(release_year|)s", r"(?P<meta_date>\d{4})"),
         ("%(artists.0|)s", r"(?P<meta_album_artist>.+)")]]
-    if c["album_pl"]:
-        actions.append((MetadataParserPP.Actions.INTERPRET,
-                        "%(album,playlist_title|)s", r"(?P<album>.+)"))
     if c["meta"]:
         pps.append({"key": "MetadataParser", "when": "pre_process", "actions": actions})
     if c["cover"]:
@@ -74,9 +85,9 @@ def build_opts(c, log, hook):
 
     opts.update({
         "paths": {"home": c["out"]},
-        "outtmpl": "%(playlist_title|individually)s/%(playlist_index&{} - |)s%(title).150s [%(id)s].%(ext)s",
+        "outtmpl": OUTTMPL,
         "noplaylist": not c["playlist"], "ignoreerrors": "only_download",
-        "windowsfilenames": True, "postprocessors": pps, "logger": log,
+        "windowsfilenames": True, "postprocessors": pps, "logger": log, "allow_playlist_files": False,
         "progress_hooks": [hook], "noprogress": True,
         "js_runtimes": {"deno": {}, "node": {}},
     })
@@ -141,7 +152,7 @@ def set_cover(path, jpg):
 
 
 def convert_and_tag(src, tags, jpg, dest):
-    keep = {k for k, _ in FIELDS} | {"disc", "comment"}
+    keep = {k for k, _ in FIELDS} | {"comment"}
     merged = {k: v for k, v in read_tags(src).items() if k in keep}
     merged.update(tags)
     with tempfile.TemporaryDirectory() as tmp:
@@ -200,17 +211,21 @@ class App:
         self.root, self.q, self.cancel = root, queue.Queue(), threading.Event()
         self.busy, self.files = False, []
         self.settings, self.session, self.overrides = load_settings(), set(), {}
-        self.tag_cache = {}
+        self.tag_cache, self.load_token = {}, 0
         root.title("YT Downloader, Tag Editor & CD Export")
         top = ttk.Frame(root, padding=(8, 8, 8, 0))
         top.pack(fill="x")
-        self.out = tk.StringVar(value=self.settings.get("output", str(ROOT / "output")))
-        ttk.Label(top, text="Output folder").pack(side="left")
-        ttk.Entry(top, textvariable=self.out).pack(side="left", fill="x", expand=True, padx=6)
-        ttk.Button(top, text="Change...", command=self.pick_output).pack(side="left")
-        root.geometry("1040x860")
-        root.protocol("WM_DELETE_WINDOW", self.close)
-        ttk.Style().configure("Big.TButton", padding=(22, 7), font=("", 11, "bold"))
+        old = Path(self.settings.get("output", str(ROOT / "output")))
+        self.out = tk.StringVar(value=self.settings.get("audio_dir", str(old / "audio")))
+        self.video = tk.StringVar(value=self.settings.get("video_dir", str(old / "video")))
+        top.columnconfigure(1, weight=1)
+        for row, (text, var, name) in enumerate([("Audio folder", self.out, "audio_dir"),
+                                                  ("Video folder", self.video, "video_dir")]):
+            ttk.Label(top, text=text).grid(row=row, column=0, sticky="w")
+            ttk.Entry(top, textvariable=var).grid(row=row, column=1, sticky="ew", padx=6)
+            ttk.Button(top, text="Browse...", command=lambda v=var, k=name: self.pick_output(v, k)).grid(
+                row=row, column=2)
+            ttk.Button(top, text="Show", command=lambda v=var: show_folder(v.get())).grid(row=row, column=3)
         nb = ttk.Notebook(root)
         nb.pack(fill="both", expand=True, padx=8, pady=8)
         dl, ed = ttk.Frame(nb, padding=8), ttk.Frame(nb, padding=8)
@@ -221,11 +236,18 @@ class App:
         self.nb, self.editor_tab = nb, ed
         self.cd = CDTab(nb, self)
         nb.add(self.cd, text="CD export")
-        self.bar = ttk.Progressbar(root, maximum=100)
-        self.bar.pack(fill="x", padx=8)
+        progress = ttk.Frame(root)
+        progress.pack(fill="x", padx=8)
+        ttk.Button(progress, text="Save Log", command=self.save_log).pack(side="right", padx=(6, 0))
+        self.bar = ttk.Progressbar(progress, maximum=100)
+        self.bar.pack(side="left", fill="x", expand=True)
+        CACHE.mkdir(exist_ok=True)
+        (CACHE / ".gitignore").write_text("*\n")
+        self.latest = CACHE / "latest.log"
+        self.latest.write_text(f"Session started {datetime.now():%Y-%m-%d %H:%M:%S}\n", "utf-8")
         self.status = tk.StringVar(value="Ready.")
         ttk.Label(root, textvariable=self.status).pack(anchor="w", padx=8)
-        self.logbox = tk.Text(root, height=6, state="disabled")
+        self.logbox = tk.Text(root, height=4, state="disabled")
         self.logbox.pack(fill="x", padx=8, pady=(0, 8))
         self.poll()
 
@@ -233,10 +255,10 @@ class App:
         self.c = c = Cfg()
         buttons = ttk.Frame(f)
         buttons.pack(side="bottom", anchor="e", pady=(8, 0))
-        for text, cmd in [("Download", self.start_download), ("Cancel", self.cancel.set)]:
+        for text, cmd in [("Download", self.start_download), ("Cancel", self.cancel_job)]:
             ttk.Button(buttons, text=text, command=cmd, style="Big.TButton").pack(side="left", padx=4)
         ttk.Label(f, text="Links (video, playlist, album, YT Music), one per line:").pack(anchor="w")
-        self.urls = tk.Text(f, height=5)
+        self.urls = tk.Text(f, height=3)
         self.urls.pack(fill="both", expand=True, pady=4)
 
         def section(parent, title, column=None):
@@ -273,10 +295,13 @@ class App:
         for i, (key, text) in enumerate([
                 ("playlist", "Download whole playlist"), ("meta", "Embed metadata"),
                 ("cover", "Embed cover"), ("square", "Crop cover to square"),
-                ("album_pl", "Missing album = playlist name")]):
-            ttk.Checkbutton(opts, text=text, variable=c.var(key, True)).grid(row=i // 2, column=i % 2, sticky="w")
+                ("pl_as_album", "Use playlist name as album if missing"),
+                ("smart", "Smart organization (albums + M3U8)"), ("force", "Force re-download"),
+                ("singles_albums", "Single tracks into album folders too"),
+                ("lookup", "Look up track/disc numbers online")]):
+            ttk.Checkbutton(opts, text=text, variable=c.var(key, key not in ("pl_as_album", "smart", "force", "singles_albums"))).grid(row=i // 2, column=i % 2, sticky="w")
         items = ttk.Frame(opts)
-        items.grid(row=2, column=1, sticky="w")
+        items.grid(row=5, column=0, columnspan=2, sticky="w")
         ttk.Label(items, text="Playlist items (e.g. 1-5,8) ").pack(side="left")
         ttk.Entry(items, textvariable=c.var("items", ""), width=14).pack(side="left")
 
@@ -300,11 +325,15 @@ class App:
         for key, value in self.settings.get("download", {}).items():
             if key in c:
                 c[key].set(value)
+        c["force"].set(False)  # never restored silently
         if cached.is_file():
             var.set(str(cached))
 
     def remember_settings(self):
-        self.settings["download"] = self.c.values_now()
+        values = self.c.values_now()
+        self.settings["download"] = values
+        self.settings.pop("acoustid_key", None)  # no longer used, do not keep the secret
+        self.settings["audio_dir"], self.settings["video_dir"] = str(self.base()), str(self.video_base())
         self.settings["login"] = self.c["login"].get()
         save_settings(self.settings)
 
@@ -330,6 +359,8 @@ class App:
                 text += "\nNEW cover (not saved yet)"
             elif sel and not data:
                 text += "\nNo cover"
+            if sel and lookup.origin(self.files[sel[0]]):
+                text += "\n" + lookup.origin(self.files[sel[0]])
             self.picture = tk.PhotoImage(data=base64.b64encode(data)) if data else ""
         except Exception as e:
             self.picture, text = "", f"Preview failed: {e}"
@@ -369,31 +400,41 @@ class App:
         self.from_name = tk.BooleanVar()
         ttk.Button(form, text="Choose cover...", command=lambda: self.cover.set(
             filedialog.askopenfilename(filetypes=[("Images", "*.jpg *.jpeg *.png *.webp")]))
-        ).grid(row=7, column=0, pady=4)
-        ttk.Label(form, textvariable=self.cover, wraplength=220).grid(row=7, column=1, sticky="w")
+        ).grid(row=8, column=0, pady=4)
+        ttk.Label(form, textvariable=self.cover, wraplength=220).grid(row=8, column=1, sticky="w")
         ttk.Checkbutton(form, text="Number tracks by list order", variable=self.number).grid(
-            row=8, column=0, columnspan=2, sticky="w")
-        ttk.Checkbutton(form, text="Title from file name", variable=self.from_name).grid(
             row=9, column=0, columnspan=2, sticky="w")
+        ttk.Checkbutton(form, text="Title from file name", variable=self.from_name).grid(
+            row=10, column=0, columnspan=2, sticky="w")
         self.fit = tk.StringVar(value="crop")
         self.album_dir, self.album_mode = tk.BooleanVar(value=True), tk.BooleanVar()
-        ttk.Label(form, text="Non-square cover").grid(row=10, column=0, sticky="w")
+        ttk.Label(form, text="Non-square cover").grid(row=11, column=0, sticky="w")
         ttk.Combobox(form, textvariable=self.fit, values=["crop", "pad"],
-                     state="readonly").grid(row=10, column=1, sticky="ew")
+                     state="readonly").grid(row=11, column=1, sticky="ew")
         ttk.Button(form, text="Export converted cover as JPG...", command=self.export_cover).grid(
-            row=11, column=0, columnspan=2, pady=4)
+            row=12, column=0, columnspan=2, pady=4)
         ttk.Checkbutton(form, text="Album mode (keep shared fields on click)",
-                        variable=self.album_mode).grid(row=12, column=0, columnspan=2, sticky="w")
+                        variable=self.album_mode).grid(row=13, column=0, columnspan=2, sticky="w")
         ttk.Label(form, text="Double-click a track to override it (*).").grid(
-            row=13, column=0, columnspan=2, sticky="w")
-        ttk.Checkbutton(form, text="Sort into album folders", variable=self.album_dir).grid(
             row=14, column=0, columnspan=2, sticky="w")
+        ttk.Checkbutton(form, text="Sort into album folders", variable=self.album_dir).grid(
+            row=15, column=0, columnspan=2, sticky="w")
         self.to = tk.StringVar(value="keep")
-        ttk.Label(form, text="Convert all to").grid(row=15, column=0, sticky="w")
+        ttk.Label(form, text="Convert all to").grid(row=16, column=0, sticky="w")
         ttk.Combobox(form, textvariable=self.to, state="readonly",
-                     values=["keep", "mp3", "m4a", "flac", "wav", "opus", "ogg"]).grid(row=15, column=1, sticky="ew")
-        ttk.Button(form, text="Save (selected, else all)", command=self.save, style="Big.TButton").grid(
-            row=16, column=0, columnspan=2, pady=8)
+                     values=["keep", "mp3", "m4a", "flac", "wav", "opus", "ogg"]).grid(row=16, column=1, sticky="ew")
+        self.overwrite = tk.BooleanVar()
+        ttk.Checkbutton(form, text="Save over the originals (overwrite)", variable=self.overwrite).grid(
+            row=17, column=0, columnspan=2, sticky="w")
+        ttk.Button(form, text="Look up numbers (writes to files)", command=self.lookup_numbers).grid(
+            row=19, column=0, columnspan=2, pady=3)
+        ttk.Button(form, text="Show edited folder", command=lambda: show_folder(self.base() / "edited")).grid(
+            row=20, column=0, columnspan=2)
+        buttons = ttk.Frame(f)
+        buttons.grid(row=3, column=0, columnspan=2, sticky="e", pady=(6, 0))
+        ttk.Button(buttons, text="Save (selected, else all)", command=self.save,
+                   style="Big.TButton").pack(side="left", padx=4)
+        ttk.Button(buttons, text="Cancel", command=self.cancel_job, style="Big.TButton").pack(side="left")
     def export_cover(self):
         if not self.cover.get():
             return messagebox.showinfo("Cover", "Choose an image first.")
@@ -407,13 +448,16 @@ class App:
                 self.log(f"Cover ERROR: {e}")
 
     def base(self):
-        return Path(self.out.get().strip() or ROOT / "output")
+        return Path(self.out.get().strip() or ROOT / "output" / "audio")
 
-    def pick_output(self):
+    def video_base(self):
+        return Path(self.video.get().strip() or ROOT / "output" / "video")
+
+    def pick_output(self, var, name):
         folder = filedialog.askdirectory()
         if folder:
-            self.out.set(folder)
-            self.settings["output"] = folder
+            var.set(folder)
+            self.settings[name] = folder
             save_settings(self.settings)
 
     def cache_cookies(self):
@@ -448,7 +492,7 @@ class App:
             self.overrides.setdefault(path, {}).update(changed)
             win.destroy()
             self.refresh()
-        ttk.Button(win, text="Keep override (written on Save)", command=keep).grid(row=7, column=1, pady=6)
+        ttk.Button(win, text="Keep override (written on Save)", command=keep).grid(row=8, column=1, pady=6)
 
     def edit_files(self, files):
         self.clear()
@@ -464,9 +508,37 @@ class App:
 
     def add(self, paths):
         new = [p for p in map(Path, paths) if p.suffix.lower() in AUDIO_EXT and p not in self.files]
-        self.tag_cache.update({p: read_tags(p) for p in new})
-        self.files += sort_tracks(new, self.tag_cache)
-        self.refresh()
+        def done(loaded):
+            self.files += sort_tracks([p for p in loaded if p not in self.files], self.tag_cache)
+            self.refresh()
+        self.load_files(new, self.tag_cache, done)
+
+    def load_files(self, paths, tags, done):
+        """Read tags one file per GUI cycle, with progress; Cancel stops it."""
+        token, total, loaded = self.load_token, len(paths), []
+        self.log(f"Loading {total} file(s)...")
+
+        def step(i):
+            if token != self.load_token:
+                return self.log(f"Loading cancelled at {i} of {total}.")
+            if i == total:
+                done(loaded)
+                self.log(f"Loaded {len(loaded)} of {total} file(s).")
+                if not self.busy:
+                    self.status.set(f"Loaded {len(loaded)} file(s).")
+                return
+            path = paths[i]
+            try:
+                tags[path] = read_tags(path)
+                loaded.append(path)
+                self.log(f"Read: {path}")
+            except Exception as e:
+                self.log(f"Cannot read {path.name}: {e}")
+            if not self.busy:
+                self.bar["value"] = (i + 1) / total * 100
+                self.status.set("Loading " + counter(i + 1, total, path.name))
+            self.root.after(1, step, i + 1)
+        step(0)
 
     def add_files(self):
         self.add(filedialog.askopenfilenames())
@@ -495,6 +567,7 @@ class App:
         self.refresh()
 
     def clear(self):
+        self.load_token += 1
         self.files.clear()
         self.overrides.clear()
         self.cover.set("")
@@ -513,7 +586,27 @@ class App:
             for k, v in self.t.items():
                 v.set(tags.get(k, ""))
 
+    def lookup_numbers(self):
+        files = [self.files[i] for i in self.lb.curselection()] or list(self.files)
+        if not files or not messagebox.askyesno(
+                "Look up", f"Add missing track/disc numbers directly into {len(files)} file(s)?"):
+            return
+
+        def job():
+            for n, p in enumerate(files, 1):
+                if self.cancel.is_set():
+                    break
+                self.q.put(("status", counter(n, len(files), p.name)))
+                if lookup.enrich(p, write_tags, self.log):
+                    self.q.put(("saved", (p, p)))
+                self.q.put(("progress", n / len(files) * 100))
+            self.q.put(("missing", lookup.report()))
+            checked = len(files) - len(lookup.state["missing"]) - len(lookup.state["skipped"])
+            self.q.put(("result", f"Lookup finished: {checked} of {len(files)} file(s) OK."))
+        self.run(job)
+
     def save(self):
+        overwrite = self.overwrite.get()
         sel = self.lb.curselection() or range(len(self.files))
         files = [self.files[i] for i in sel]
         if not files:
@@ -526,27 +619,32 @@ class App:
         by_album, fit, root_out = self.album_dir.get(), self.fit.get(), self.base()
         overrides = {p: dict(self.overrides.get(p, {})) for p in files}
         to = self.to.get()
-        if not messagebox.askyesno("Save", f"Save {len(files)} file(s) to {root_out / 'edited'}?"):
+        if not messagebox.askyesno("Save", f"OVERWRITE {len(files)} original file(s)?" if overwrite else f"Save {len(files)} file(s) to {root_out / 'edited'}?"):
             return
         def job():
             jpg, used = prepare_cover(cover, fit) if cover else "", set()
+            saved = 0
             for n, p in enumerate(files, 1):
                 if self.cancel.is_set():
                     break
+                self.q.put(("status", counter(n, len(files), p.name)))
                 tags = dict(base)
                 if number:
-                    tags["track"] = f"{n}/{len(files)}"
+                    tags["track"] = str(n)
                 if from_name:
                     tags["title"] = p.stem
                 try:
                     tags.update(overrides[p])
                     album = (tags.get("album") or read_tags(p).get("album")) if by_album else ""
                     ext = p.suffix.lower() if to == "keep" else f".{to}"
-                    dest = target_path(p.with_suffix(ext), root_out, album, used)
+                    dest = p.with_suffix(ext) if overwrite else target_path(p.with_suffix(ext), root_out, album, used)
+                    if overwrite and ext != p.suffix.lower() and dest.exists():
+                        raise FileExistsError(f"{dest.name} already exists")
                     if ext == p.suffix.lower():
                         write_tags(p, tags, jpg, dest)
                     else:
                         convert_and_tag(p, tags, jpg, dest)
+                    saved += 1
                     self.q.put(("saved", (p, dest)))
                     self.log(f"Saved: {dest}")
                 except Exception as e:
@@ -554,6 +652,7 @@ class App:
                 self.q.put(("progress", n / len(files) * 100))
             if jpg:
                 os.remove(jpg)
+            self.q.put(("result", f"Saved {saved} of {len(files)} file(s)."))
         self.run(job)
 
     def check_cookies(self):
@@ -593,10 +692,12 @@ class App:
     def start_download(self):
         urls = self.urls.get("1.0", "end").split()
         cfg = self.c.values_now()
-        cfg["out"] = str(self.base() / "downloaded")
+        cfg["out"] = str(self.base() / "downloaded" if cfg["mode"] == "Audio" else self.video_base())
         self.remember_settings()
         if not urls:
             return messagebox.showinfo("Links", "Paste at least one link.")
+
+        run = {"total": 0, "offset": 0, "n": 1, "new": 0, "existing": set()}
 
         def hook(d):
             if self.cancel.is_set():
@@ -604,31 +705,115 @@ class App:
             total = d.get("total_bytes") or d.get("total_bytes_estimate")
             if total:
                 self.q.put(("progress", d.get("downloaded_bytes", 0) / total * 100))
-            self.q.put(("status", Path(d.get("filename", "")).name))
+            self.q.put(("status", counter(run["n"], run["total"], Path(d.get("filename", "")).name)))
 
         def job():
             opts = build_opts(cfg, self, hook)
-            opts["post_hooks"] = [lambda f: self.q.put(("downloaded", Path(f)))]
-            with yt_dlp.YoutubeDL(opts) as ydl:
-                ydl.download(urls)
+            opts["socket_timeout"] = 20
+            opts["postprocessor_hooks"] = [lambda d: self.check_cancel()]
+            session = Session(cfg["out"], cfg, lambda f: self.q.put(("downloaded", f)), self.log, write_tags)
+            def match(info, *, incomplete=False):
+                self.check_cancel()
+                reason = session.skip_existing(info, incomplete=incomplete)
+                if incomplete is not True:
+                    n = run["offset"] + (info.get("playlist_autonumber") or 1)
+                    run["n"] = min(n, run["total"] or n)
+                    self.q.put(("progress", 0))
+                    self.q.put(("status", counter(run["n"], run["total"], info.get("title") or "")))
+                    if reason:
+                        run["existing"].add(n)
+                return reason
+            opts["match_filter"] = match
+            if cfg["force"]:
+                opts["overwrites"] = True
+            def finished_file(_path):
+                run["new"] += 1
+            opts["post_hooks"] = [finished_file]
+            try:
+                with yt_dlp.YoutubeDL(opts) as ydl:
+                    session.attach(ydl)
+                    counts = self.count_items(urls, opts)
+                    run["total"] = sum(counts)
+                    self.log(f"Items to process: {run['total']}")
+                    for url, count in zip(urls, counts):
+                        self.check_cancel()
+                        ydl.download([url])
+                        run["offset"] += count
+                existing, new = len(run["existing"]), run["new"]
+                failed = max(0, run["total"] - existing - new)
+                summary = f"Done: {new} downloaded, {existing} already present, {failed} failed or unavailable."
+                self.log(summary)
+                self.q.put(("result", summary))
+            finally:
+                session.write()
+                self.q.put(("missing", lookup.report()))
         self.run(job)
+
+    def save_log(self):
+        target = CACHE / f"log-{datetime.now():%Y%m%d-%H%M%S}.log"
+        shutil.copyfile(self.latest, target)
+        self.status.set(f"Log saved: {target}")
+
+    def write_log(self, text):
+        try:
+            with open(self.latest, "a", encoding="utf-8") as f:
+                f.write(f"{datetime.now():%H:%M:%S} {text}\n")
+        except OSError:
+            pass
+
+    def count_items(self, urls, opts):
+        """Quick pass without downloading: how many items does each link contain?"""
+        keys = ("noplaylist", "playlist_items", "cookiefile", "cookiesfrombrowser", "js_runtimes", "socket_timeout")
+        flat = {k: opts[k] for k in keys if k in opts}
+        flat.update(extract_flat="in_playlist", logger=self, ignoreerrors=True)
+
+        def size(info):
+            if not info:
+                return 0
+            if "entries" not in info:
+                return 1
+            return sum(size(e) if e and "entries" in e else 1 for e in info["entries"])
+
+        counts = []
+        with yt_dlp.YoutubeDL(flat) as ydl:
+            for n, url in enumerate(urls, 1):
+                self.check_cancel()
+                self.q.put(("status", f"Counting items... link {n}/{len(urls)}"))
+                counts.append(size(ydl.extract_info(url, download=False)))
+        return counts
+
+    def check_cancel(self):
+        if self.cancel.is_set():
+            raise DownloadCancelled()
+
+    def cancel_job(self):
+        self.load_token += 1
+        if self.busy:
+            self.cancel.set()
+            self.status.set("Cancelling...")
+            for process in list(PROCESSES):  # stop running ffmpeg / deno started by yt-dlp
+                if process.poll() is None:
+                    process.kill()
 
     def run(self, job):
         if self.busy:
             return messagebox.showinfo("Wait", "Another task is running.")
         self.busy, self.result = True, None
         self.cancel.clear()
+        lookup.start(self.cancel, self.log)
 
         def wrapper():
             try:
                 self.q.put(("status", "Working..."))
                 job()
+                self.check_cancel()
                 self.q.put(("finished", None))
             except DownloadCancelled:
                 self.q.put(("status", "Cancelled."))
             except Exception as e:
-                self.log(f"ERROR: {e}")
-                self.q.put(("status", "Failed."))
+                if not self.cancel.is_set():
+                    self.log(f"ERROR: {e}")
+                self.q.put(("status", "Cancelled." if self.cancel.is_set() else "Failed."))
             finally:
                 self.q.put(("done", None))
         threading.Thread(target=wrapper, daemon=True).start()
@@ -638,6 +823,8 @@ class App:
         self.q.put(("log", str(msg)))
 
     def debug(self, msg):
+        if self.busy:
+            self.check_cancel()
         if not msg.startswith("[debug]"):
             self.log(msg)
 
@@ -647,6 +834,7 @@ class App:
         while not self.q.empty():
             kind, val = self.q.get()
             if kind == "log":
+                self.write_log(val)
                 self.logbox.config(state="normal")
                 self.logbox.insert("end", val + "\n")
                 self.logbox.see("end")
@@ -658,8 +846,15 @@ class App:
             elif kind == "saved":
                 self.session.add(val[1].parent)
                 self.cd.replace(*val)
+                if val[0] == val[1] and val[0] in self.files:
+                    self.tag_cache[val[0]] = read_tags(val[0])
+                    self.load_selected()
             elif kind == "downloaded":
                 self.session.add(val.parent)
+            elif kind == "missing":
+                if val:
+                    self.log(val)
+                    self.root.after_idle(ask, self, "not_found", val, [("OK", "ok")])
             elif kind == "result":
                 self.result = val
             elif kind == "finished":

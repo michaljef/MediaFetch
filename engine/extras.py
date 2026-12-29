@@ -1,4 +1,4 @@
-import json, os, re, subprocess, webbrowser, tkinter as tk
+import json, os, re, subprocess, sys, webbrowser, tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, ttk
 
@@ -111,6 +111,16 @@ def cd_convert(src, dest, fmt, tags):
         raise RuntimeError(r.stderr[-300:])
 
 
+def show_folder(path):
+    """Open a folder in the system file manager."""
+    path = Path(path)
+    path.mkdir(parents=True, exist_ok=True)
+    if os.name == "nt":
+        os.startfile(path)
+    else:
+        subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(path)])
+
+
 class CDTab(ttk.Frame):
     def __init__(self, master, app):
         super().__init__(master, padding=8)
@@ -120,7 +130,7 @@ class CDTab(ttk.Frame):
         ttk.Label(self, text="Library (★ = this session)\nDouble-click to add").grid(row=0, column=0, sticky="w")
         self.lib = tk.Listbox(self, width=32, exportselection=False)
         self.lib.grid(row=1, column=0, sticky="nsew", padx=(0, 6))
-        self.lib.bind("<Double-1>", lambda e: [self.add(folder_files(self.folders[i]))
+        self.lib.bind("<Double-1>", lambda e: [self.add_source(self.folders[i])
                                                for i in self.lib.curselection()])
         bar = ttk.Frame(self)
         bar.grid(row=0, column=1, sticky="w")
@@ -128,7 +138,7 @@ class CDTab(ttk.Frame):
                 ("Add files...", lambda: self.add(filedialog.askopenfilenames())),
                 ("Add folder...", self.add_folder), ("Up", lambda: self.move(-1)),
                 ("Down", lambda: self.move(1)), ("Remove", self.remove),
-                ("Clear", lambda: (self.files.clear(), self.refresh())),
+                ("Clear", self.clear),
                 ("Reset warnings", self.reset)]:
             ttk.Button(bar, text=text, command=cmd).pack(side="left", padx=1)
         self.lb = tk.Listbox(self, selectmode="extended", exportselection=False)
@@ -140,27 +150,47 @@ class CDTab(ttk.Frame):
                      width=8).grid(row=2, column=0, sticky="w")
         ttk.Label(self, text="44.1 kHz / 16-bit stereo. FLAC keeps tags and cover; WAV has no cover.").grid(
             row=3, column=0, columnspan=2, sticky="w")
-        ttk.Button(self, text="Export for CD", command=self.export).grid(row=4, column=1, sticky="e")
+        buttons = ttk.Frame(self)
+        buttons.grid(row=4, column=1, sticky="e")
+        ttk.Button(buttons, text="Export for CD", command=self.export, style="Big.TButton").pack(side="left", padx=4)
+        ttk.Button(buttons, text="Cancel", command=app.cancel_job, style="Big.TButton").pack(side="left")
+        ttk.Button(self, text="Show CD folder", command=lambda: show_folder(
+            self.app.base() / "cd-export")).grid(row=4, column=0, sticky="w")
         self.bind("<Map>", lambda e: self.scan())
 
     def scan(self):
         base = self.app.base()
         found = {p.parent for n in ("downloaded", "edited") for p in folder_files(base / n)}
         self.folders = sorted(found | self.app.session, key=lambda f: (f not in self.app.session, str(f)))
+        self.folders += sorted((base / "downloaded" / "albums-playlists" / "_Playlists").glob("*.m3u8"))
         self.lib.delete(0, "end")
         for f in self.folders:
             star = "★ " if f in self.app.session else ""
             self.lib.insert("end", f"{star}{f.parent.name}/{f.name}")
+
+    def add_source(self, source):
+        if source.suffix == ".m3u8":
+            from playlists import read_m3u8
+            self.add(read_m3u8(source), keep_order=True)
+        else:
+            self.add(folder_files(source))
 
     def add_folder(self):
         folder = filedialog.askdirectory()
         if folder:
             self.add(folder_files(folder))
 
-    def add(self, paths):
+    def add(self, paths, keep_order=False):
         new = [p for p in map(Path, paths) if p.suffix.lower() in AUDIO_EXT and p not in self.files]
-        self.tags.update({p: read_tags(p) for p in new})
-        self.files += sort_tracks(new, self.tags)
+        def done(loaded):
+            loaded = [p for p in loaded if p not in self.files]
+            self.files += loaded if keep_order else sort_tracks(loaded, self.tags)
+            self.refresh()
+        self.app.load_files(new, self.tags, done)
+
+    def clear(self):
+        self.app.load_token += 1
+        self.files.clear()
         self.refresh()
 
     def refresh(self):
@@ -241,10 +271,12 @@ class CDTab(ttk.Frame):
                     if self.app.cancel.is_set():
                         return
                     title = safe(tags[p].get("title", p.stem)) or "track"
+                    self.app.q.put(("status", counter(done + 1, len(files), title)))
                     cd_convert(p, folder / f"{n:02d} - {title}.{fmt}", fmt, tags[p])
                     done += 1
                     self.app.q.put(("progress", done / len(files) * 100))
             self.app.log(f"CD export saved to {out}")
+            self.app.q.put(("result", f"Exported {done} of {len(files)} file(s)."))
         self.app.run(job)
 
 
@@ -286,7 +318,7 @@ COOKIE_HELP = """1. Install an extension:
 The file gives access to your account. Never share it."""
 
 
-def cookie_help(parent):
+def help_mark(parent, hint, title, guide, links):
     """[?] label: short tooltip on hover, full guide on click."""
     mark = ttk.Label(parent, text="[?]", foreground="#1a5fb4", cursor="hand2")
     tip = []
@@ -300,20 +332,31 @@ def cookie_help(parent):
         win = tk.Toplevel(mark)
         win.wm_overrideredirect(True)
         win.geometry(f"+{event.x_root + 12}+{event.y_root + 12}")
-        tk.Label(win, text="How to get cookies.txt (click)", bg="#ffffe0", relief="solid",
+        tk.Label(win, text=f"{hint} (click)", bg="#ffffe0", relief="solid",
                  borderwidth=1, padx=6, pady=3).pack()
         tip.append(win)
 
     def open_guide(_):
         hide()
         win = tk.Toplevel(mark)
-        win.title("How to get cookies.txt")
-        ttk.Label(win, text=COOKIE_HELP, padding=12, justify="left").pack()
-        for text, url in [
-                ("Firefox add-on", "https://addons.mozilla.org/firefox/addon/get-cookies-txt-locally"),
-                ("GitHub (Chrome / Edge)", "https://github.com/kairi003/Get-cookies.txt-LOCALLY")]:
+        win.title(title)
+        ttk.Label(win, text=guide, padding=12, justify="left").pack()
+        for text, url in links:
             ttk.Button(win, text=text, command=lambda u=url: webbrowser.open(u)).pack(pady=3)
     mark.bind("<Enter>", show)
     mark.bind("<Leave>", hide)
     mark.bind("<Button-1>", open_guide)
     return mark
+
+
+def cookie_help(parent):
+    return help_mark(parent, "How to get cookies.txt", "How to get cookies.txt", COOKIE_HELP, [
+        ("Firefox add-on", "https://addons.mozilla.org/firefox/addon/get-cookies-txt-locally"),
+        ("GitHub (Chrome / Edge)", "https://github.com/kairi003/Get-cookies.txt-LOCALLY")])
+
+
+def counter(n, total, name=""):
+    """'[12/76] done 11, left 64 · name' for the item that is being processed."""
+    total = total or "?"
+    left = total - n if isinstance(total, int) else "?"
+    return f"[{n}/{total}] done {n - 1}, left {left}" + (f" · {name}" if name else "")
