@@ -70,7 +70,7 @@ class Window:
 
 
 @pytest.fixture(scope="module")
-def window(tmp_path_factory):
+def window(qt, tmp_path_factory):
     w = Window()
     out = tmp_path_factory.mktemp("out")
     for name in ("video", "audio", "tools"):

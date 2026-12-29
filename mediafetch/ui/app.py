@@ -263,7 +263,7 @@ def build(argv):
     paths.ensure()
     logs.start()
     QQuickStyle.setStyle("Basic")
-    qt = QGuiApplication(argv)
+    qt = QGuiApplication.instance() or QGuiApplication(argv)
     qt.setApplicationName("MediaFetch")
     qt.setApplicationVersion(__version__)
     qt.setDesktopFileName("cz.atrixx.michaljef.mediafetch")
