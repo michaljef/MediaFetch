@@ -11,6 +11,13 @@ Everything you need to download and manage your media, in one place.
 
 ---
 
+<p align="center">
+  <img src="assets/downloader-preview.png" width="49%" />
+  <img src="assets/editor-preview.png" width="49%" />
+</p>
+
+---
+
 ## What can it do?
 
 ### Download videos and music
