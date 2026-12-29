@@ -1,4 +1,4 @@
-package app.mediafetch
+package cz.atrixx.michaljef.mediafetch
 
 import android.Manifest
 import android.content.ClipboardManager

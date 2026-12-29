@@ -33,4 +33,4 @@ pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, exclude_binaries=True, name="MediaFetch", console=False, icon=str(PACKAGE / "assets" / "icon.ico"))
 coll = COLLECT(exe, a.binaries, a.datas, name="MediaFetch")
 if sys.platform == "darwin":
-    app = BUNDLE(coll, name="MediaFetch.app", bundle_identifier="app.mediafetch")
+    app = BUNDLE(coll, name="MediaFetch.app", bundle_identifier="cz.atrixx.michaljef.mediafetch")

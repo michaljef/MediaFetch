@@ -25,8 +25,13 @@ Get the latest version on the [Releases](https://github.com/michaljef/MediaFetch
 | System | How to start |
 |---|---|
 | Windows | Unpack the ZIP and start `MediaFetch.exe` |
+| Ubuntu 22.04+, Debian 12+ | `sudo apt install ./mediafetch_<version>_amd64.deb` |
+| Other Linux | `flatpak install MediaFetch-<version>-linux-x86_64.flatpak`, then start it from the menu |
 | Android 10+ | Install the `arm64-v8a` APK. No Termux needed |
-| Linux, macOS | Run it from the source code, see below. Not tested there yet |
+| macOS | Run it from the source code, see below. Not tested there yet |
+
+The Flatpak has FFmpeg and Deno inside, but it only sees your Downloads, Music, Videos and Pictures. HandBrake, ExifTool and signing in with browser
+cookies need the DEB or the source code; a `cookies.txt` file works everywhere.
 
 ### From the source code
 
@@ -116,7 +121,9 @@ python packaging/build.py
 ```
 
 The last command builds `dist/MediaFetch`, starts the finished program, tries a yt-dlp update in it and packs a ZIP. Build on the system you build for.
-The Android app: `cd android`, then `./gradlew assembleDebug`. Pushing a tag such as `v2.0.0` builds and publishes a release.
+The Android app: `cd android`, then `./gradlew assembleDebug`. A signed `assembleRelease` needs the key, see `android/app/build.gradle.kts`.
+Linux packages: `python packaging/build.py --no-archive`, then `sh packaging/linux/deb.sh`; the Flatpak manifest is next to it.
+Pushing a tag such as `v2.1.0` builds, checks and publishes a release.
 
 | Where | What |
 |---|---|
@@ -127,6 +134,10 @@ The Android app: `cd android`, then `./gradlew assembleDebug`. Pushing a tag suc
 | `tests/shots.py` | screenshots of all pages; `--long` checks the layout with longer texts |
 
 Tests that need the internet or HandBrake are turned on with `MEDIAFETCH_TEST_NET=1` and `MEDIAFETCH_TEST_TOOLS=<folders with the programs>`.
+
+## Licence
+
+MediaFetch is free software under the [GNU General Public License v3.0](LICENSE).
 
 ## Disclaimer
 
@@ -151,6 +162,6 @@ Each has its own licence and terms: [yt-dlp](https://github.com/yt-dlp/yt-dlp), 
 [Qt for Python](https://doc.qt.io/qtforpython-6/), [Mutagen](https://github.com/quodlibet/mutagen), [Pillow](https://github.com/python-pillow/Pillow),
 [pikepdf](https://github.com/pikepdf/pikepdf), [ExifTool](https://exiftool.org/), [c2patool](https://github.com/contentauth/c2pa-rs), [Deno](https://github.com/denoland/deno), [Node.js](https://github.com/nodejs/node).
 
-The Android app contains [youtubedl-android](https://github.com/JunkFood02/youtubedl-android) and is therefore distributed under [GPL-3.0](android/LICENSE).
+The Android app contains [youtubedl-android](https://github.com/JunkFood02/youtubedl-android) (GPL-3.0).
 
 Screenshots show *Big Buck Bunny* (c) Blender Foundation, CC BY 3.0.

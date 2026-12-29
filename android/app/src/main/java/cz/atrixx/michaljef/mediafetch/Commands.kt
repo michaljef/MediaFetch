@@ -1,4 +1,4 @@
-package app.mediafetch
+package cz.atrixx.michaljef.mediafetch
 
 /** What to do with a link or a file. Plain data, so the arguments can be tested without a phone. */
 data class Options(

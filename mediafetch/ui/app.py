@@ -266,7 +266,7 @@ def build(argv):
     qt = QGuiApplication(argv)
     qt.setApplicationName("MediaFetch")
     qt.setApplicationVersion(__version__)
-    qt.setDesktopFileName("mediafetch")
+    qt.setDesktopFileName("cz.atrixx.michaljef.mediafetch")
     qt.setWindowIcon(QIcon(str(paths.PACKAGE / "assets" / "icon.png")))
     engine = QQmlApplicationEngine()
     app = App(engine)
@@ -304,6 +304,7 @@ def self_test(report: Path):
             result["youtube"] = f"{found['title']} ({len(found['formats'])} formats)"
         except Exception as e:
             result["youtube"] = str(e)
+        result["components"] = {c["id"]: c["version"] for c in deps.status() if c["ok"]}
         app.shutdown()
     except (Exception, SystemExit) as e:
         result["error"] = f"{type(e).__name__}: {e}"

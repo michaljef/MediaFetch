@@ -1,0 +1,51 @@
+# A bundle for GitHub releases, made from the finished dist/MediaFetch (python packaging/build.py --no-archive).
+# This is not a Flathub manifest: Flathub wants a build from source and does not accept AI-assisted manifests.
+id: cz.atrixx.michaljef.mediafetch
+runtime: org.freedesktop.Platform
+runtime-version: "25.08"
+sdk: org.freedesktop.Sdk
+command: mediafetch
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --filesystem=xdg-download
+  - --filesystem=xdg-music
+  - --filesystem=xdg-videos
+  - --filesystem=xdg-pictures
+modules:
+  - name: deno
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 deno /app/bin/deno
+    sources:
+      - type: archive
+        url: https://github.com/denoland/deno/releases/download/v2.9.10/deno-x86_64-unknown-linux-gnu.zip
+        sha256: 8ce63c0f2940d01c56d01c24669876398f2308ace98791f0648e882e09cb2b63
+        strip-components: 0
+  - name: mediafetch
+    buildsystem: simple
+    build-options:
+      strip: false
+      no-debuginfo: true
+    build-commands:
+      - mkdir -p /app/lib /app/bin
+      - cp -r app /app/lib/mediafetch
+      - ln -s ../lib/mediafetch/MediaFetch /app/bin/mediafetch
+      - install -Dm644 linux/cz.atrixx.michaljef.mediafetch.desktop -t /app/share/applications
+      - install -Dm644 linux/cz.atrixx.michaljef.mediafetch.metainfo.xml -t /app/share/metainfo
+      - install -Dm644 icon.svg /app/share/icons/hicolor/scalable/apps/cz.atrixx.michaljef.mediafetch.svg
+      - install -Dm644 LICENSE -t /app/share/licenses/cz.atrixx.michaljef.mediafetch
+    sources:
+      - type: dir
+        path: ../../dist/MediaFetch
+        dest: app
+      - type: dir
+        path: .
+        dest: linux
+      - type: file
+        path: ../../mediafetch/assets/icon.svg
+      - type: file
+        path: ../../LICENSE

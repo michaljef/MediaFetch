@@ -14,3 +14,10 @@ android/local.properties
 *.apk
 *.jks
 localization/compiled/
+android/signing.properties
+*.keystore
+*.p12
+.pytest_cache/
+*.deb
+*.flatpak
+.flatpak-builder/

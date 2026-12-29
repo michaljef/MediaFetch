@@ -1,0 +1,160 @@
+# Builds and checks the applications. Pushing a tag such as v2.1.0 also publishes them as a GitHub release.
+# Unfinished translations only print warnings, English is shown instead.
+name: Build
+on:
+  push:
+    tags: ["v*"]
+    branches: ["build/**"]  # tries the packages without a pull request
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python packaging/build.py
+        env:
+          PYTHONUTF8: "1"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/MediaFetch-*.zip
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-22.04  # the oldest system the packages should run on
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libegl1 libgl1 libxkbcommon-x11-0 libdbus-1-3 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libxcb-util1
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python localization/translations.py compile
+      - run: python -m pytest -q tests
+      - run: python packaging/build.py --no-archive
+      - run: sh packaging/linux/deb.sh
+      - run: tar -C dist -cf dist/app.tar MediaFetch  # keeps the executable bits
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-deb
+          path: dist/*.deb
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-folder
+          path: dist/app.tar
+          retention-days: 1
+
+  deb-test:
+    needs: linux
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:22.04", "ubuntu:24.04", "debian:12", "debian:13"]
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-deb
+      - run: apt-get update && apt-get install -y ./*.deb xvfb xauth desktop-file-utils
+      - run: desktop-file-validate /usr/share/applications/cz.atrixx.michaljef.mediafetch.desktop
+      - run: |
+          export HOME=/tmp/home QT_QPA_PLATFORM=xcb; mkdir -p $HOME
+          xvfb-run -a mediafetch --self-test /tmp/report.json; code=$?
+          cat /tmp/report.json; exit $code
+
+  flatpak:
+    needs: linux
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-folder
+          path: dist
+      - run: tar -C dist -xf dist/app.tar && rm dist/app.tar
+      - run: sudo apt-get update && sudo apt-get install -y flatpak flatpak-builder xvfb xauth
+      - run: |
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak-builder --user --install-deps-from=flathub --disable-rofiles-fuse --repo=repo --force-clean build packaging/linux/cz.atrixx.michaljef.mediafetch.yml
+          version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' mediafetch/__init__.py)
+          flatpak build-bundle repo "dist/MediaFetch-$version-linux-x86_64.flatpak" cz.atrixx.michaljef.mediafetch --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo
+      - run: |
+          flatpak install --user -y dist/*.flatpak
+          xvfb-run -a dbus-run-session flatpak run --env=QT_QPA_PLATFORM=xcb cz.atrixx.michaljef.mediafetch --self-test "/var/tmp/report.json" || code=$?
+          cat ~/.var/app/cz.atrixx.michaljef.mediafetch/cache/tmp/report.json || true
+          flatpak run --command=sh cz.atrixx.michaljef.mediafetch -c 'ffmpeg -v error -f lavfi -i testsrc=d=1 -f lavfi -i sine=d=1 -c:v libx264 -c:a libmp3lame /tmp/x.mkv && ls -l /tmp/x.mkv && deno --version'
+          exit ${code:-0}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-flatpak
+          path: dist/*.flatpak
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      # The signing key is only used for tags. Without the two secrets the release has no APK and it is added by hand.
+      - name: Signing key
+        if: github.ref_type == 'tag'
+        env:
+          KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEY" ]; then
+            echo "$KEY" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "ANDROID_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No signing key in the repository secrets, add the signed APK to the release by hand."
+          fi
+      - run: ./gradlew --no-daemon testDebugUnitTest assembleRelease
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ github.ref_type == 'tag' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+      - run: |
+          mkdir out
+          for abi in arm64-v8a x86_64; do
+            apk=android/app/build/outputs/apk/release/app-$abi-release.apk
+            if [ -f "$apk" ]; then cp "$apk" "out/MediaFetch-${GITHUB_REF_NAME#v}-android-$abi.apk"; fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: github.ref_type == 'tag'
+        with:
+          name: android
+          path: out/*.apk
+          if-no-files-found: ignore
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [windows, linux, deb-test, flatpak, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - run: |
+          rm -f files/app.tar
+          (cd files && sha256sum * > SHA256SUMS.txt)
+          notes="docs/releases/$GITHUB_REF_NAME.md"
+          test -f "$notes" || notes=/dev/null
+          gh release create "$GITHUB_REF_NAME" files/* --verify-tag --prerelease --title "MediaFetch ${GITHUB_REF_NAME#v}" --notes-file "$notes"
+        env:
+          GH_TOKEN: ${{ github.token }}
