@@ -1,120 +1,314 @@
-# Media Tool
+# MediaFetch
 
-A desktop app (Python, tkinter, yt-dlp, ffmpeg) with three tabs: **Download** from YouTube and YouTube Music, edit **Metadata & covers**, and **CD export**.
+**Download. Organize. Enjoy.**
+
+A simple desktop application for downloading YouTube videos and music, managing your audio library, editing metadata and album covers, and preparing music for CD.
+
+Everything you need to download and manage your media, in one place.
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)
 
-> [!IMPORTANT]
-> Only download content you own or are otherwise allowed to download. See the [Disclaimer](#disclaimer).
+---
 
-**Contents:** [Quick start](#quick-start) · [Folders](#folders) · [Download](#download) · [Metadata & covers](#metadata--covers) · [CD export](#cd-export) · [Troubleshooting](#troubleshooting) · [Disclaimer](#disclaimer)
+## What can it do?
 
-## Quick start
+### Download videos and music
 
-| System | Command |
+Download individual videos, entire playlists, albums and YouTube Music content.
+
+- Audio and video downloads.
+- Multiple format and quality options.
+- Playlist and album support.
+- Download selected playlist items.
+- Automatic metadata and album cover embedding.
+- Optional browser login or cookies for authenticated downloads.
+- Smart library organization and duplicate detection.
+- Remembers your previous settings.
+
+### Manage your music library
+
+Keep your music collection properly organized without needing a separate tagging application.
+
+- Edit titles, artists, albums and other metadata.
+- Add, replace or convert album covers.
+- Automatically look up missing track and disc numbers.
+- Edit individual tracks or entire albums at once.
+- Convert audio files between supported formats.
+- Preserve original files by default.
+
+### Prepare music for CD
+
+Prepare your music for audio CD burning, with automatic checks before export.
+
+- Export directly from your downloaded library.
+- FLAC or WAV output.
+- Automatic conversion to CD audio specifications (44.1 kHz, 16-bit, stereo).
+- Metadata and track number validation.
+- Warnings for duplicate track numbers and oversized playlists.
+
+---
+
+## Getting started
+
+### Installation and launch
+
+No complicated manual setup is required. The launcher checks for dependencies, installs anything missing and starts the application.
+
+| System | How to start |
 |---|---|
-| Windows | double-click `launch.bat` |
-| Linux / macOS | `chmod +x launch.sh && ./launch.sh` |
+| Windows | Double-click `launch.bat` |
+| Linux / macOS | Run `chmod +x launch.sh && ./launch.sh` |
 
-The launcher checks for dependencies, installs missing ones and starts the app. To update the libraries (try this first when downloads stop working), run it with `update`, for example `launch.bat update`.
+To update the underlying libraries (recommended if downloads suddenly stop working), run the launcher with the `update` argument:
 
-**Requirements:** Python 3.10+ with tkinter, FFmpeg (with ffprobe), Deno or a recent Node.js, and the packages in `engine/requirements.txt`. Windows installation uses `winget`, macOS uses Homebrew, Linux uses apt, dnf, pacman, zypper or apk.
-
-## Folders
-
-```
-output/audio/                     (changeable: Audio folder)
-  downloaded/albums-playlists/    <album or playlist>/
-      _Playlists/                 <playlist>.m3u8 + .jpg (smart mode)
-  downloaded/individually/
-  edited/   cd-export/
-output/video/                     (changeable: Video folder)
-  playlists/<playlist>/   individually/
+```bash
+./launch.sh update
 ```
 
-Upgrading: move the old `output/downloaded` into `output/audio/`.
+On Windows:
 
-## Track and disc numbers
+```bat
+launch.bat update
+```
 
-Missing numbers are looked up in the public [Deezer API](https://developers.deezer.com/api) (no key needed) by title, artist, album and length. Only the plain number is written and existing values are kept. Title and artist are sent to Deezer; check its terms of use. Files that could not be numbered are listed in a warning.
+### Requirements
+
+- Python 3.10+ with Tkinter
+- FFmpeg (including ffprobe)
+- Deno or a recent Node.js
+- Python packages listed in `engine/requirements.txt`
+
+The launcher can install system dependencies automatically:
+
+- Windows: winget
+- macOS: Homebrew
+- Linux: apt, dnf, pacman, zypper or apk
+
+---
 
 ## Download
 
-1. Paste one or more links, one per line (video, playlist, album, YT Music).
-2. Choose **Audio** or **Video** and the format or resolution.
-3. Set the options (metadata, cover, playlist items such as `1-5,8`).
-4. Click **Download**. The last used settings are remembered.
+The main feature of MediaFetch.
 
-The `best` audio format avoids unnecessary re-encoding. A higher bitrate setting cannot improve the source.
+Paste one or more links (one per line), choose what you want to download and let the application handle the rest.
+
+Supported sources include YouTube videos, playlists, albums and YouTube Music.
+
+### Basic workflow
+
+1. Paste your links into the input field.
+2. Choose Audio or Video.
+3. Select the desired format or resolution.
+4. Configure metadata, covers and other options.
+5. Click **Download**.
+
+Your last-used settings are automatically remembered.
+
+### Audio quality
+
+The `best` audio format avoids unnecessary re-encoding and preserves the best available source quality.
+
+Keep in mind that selecting a higher bitrate cannot improve the original audio quality.
 
 ### Login and cookies
 
-Login is optional. Pick a browser, or `cookies.txt` and select the file. The **[?]** icon explains how to export it, and **Verify cookies** tests the login. Higher Premium quality requires a YouTube Premium account. Firefox is usually the most reliable browser source, as Chrome and Edge on Windows often block cookie reading.
+Login is optional. You can authenticate using either:
 
-> [!WARNING]
-> Cookies give access to your account. "Remember cookies" stores an **unencrypted** copy in `.cache/`. Never share or commit it. Using an account with yt-dlp can get it restricted, so consider a secondary one.
+- A supported browser profile.
+- A manually exported `cookies.txt` file.
 
-### Organization
+The application includes a cookie verification function and an integrated explanation of how to export cookies.
 
-**Standard (default):** playlists and albums go to `albums-playlists/<name>/N - title [id]`, singles to `individually/`.
+Higher Premium audio quality requires an active YouTube Premium account.
 
-**Smart organization:** tracks go to their real album folder (without an album tag, to a folder named after the playlist), and regular playlists also get an M3U8 in `_Playlists/`.
+**Windows note:** Firefox is generally the most reliable browser source. Chrome and Edge often prevent cookie reading on Windows.
 
-In both modes a playlist position is never written as a track number.
+> **Security warning:** Cookies provide access to your account. If you enable Remember cookies, an unencrypted copy is stored in `.cache/`. Never share this folder or commit it to a public repository. Using your main account with yt-dlp may also result in account restrictions. Consider using a secondary account.
 
-**Existing files** are detected by video ID and checked for type, format, quality and integrity (index: `downloaded/.library.json`). Standard mode looks in the target folder, smart mode in the whole library. An unsuitable file is kept and the new one gets a suffix. A damaged one is renamed to `.broken`. **Force re-download** overwrites the file with the same name.
+### Library organization
 
-A partial or failed run merges into the existing M3U8 and does not shorten it. Run the same link again to update it; existing tracks are not downloaded.
+Choose between two organization modes.
+
+**Standard mode (default)**
+
+- Playlists and albums are stored in `albums-playlists/<name>/`.
+- Individual tracks are stored in `individually/`.
+- Downloaded tracks include their playlist position and title in the filename.
+
+**Smart organization**
+
+- Tracks are placed into their actual album folders whenever album information is available.
+- Tracks without album information are grouped into a folder named after the playlist.
+- Regular playlists also receive an M3U8 playlist file and an associated cover in `_Playlists/`.
+
+In both modes, playlist positions are never incorrectly written as track numbers.
+
+### Duplicate detection and existing files
+
+MediaFetch keeps track of downloaded files using video IDs and a library index (`downloaded/.library.json`).
+
+Existing files are checked for:
+
+- File type and format.
+- Audio or video quality.
+- File integrity.
+
+Standard mode checks the target folder, while Smart mode checks the entire library.
+
+Unsuitable existing files are preserved, and new downloads receive a filename suffix. Damaged files are renamed with a `.broken` extension.
+
+**Force re-download** allows you to overwrite an existing file with the same name.
+
+If a download fails or is interrupted, the application merges the partial result into the existing M3U8 playlist instead of shortening it. Simply run the same link again to resume updating the library. Already downloaded tracks are not downloaded again.
+
+---
 
 ## Metadata & covers
 
-- **Look up numbers** writes missing track/disc numbers straight into the files (after a confirmation), not into the form.
-- "Save over the originals" makes **Save** overwrite the source files.
-- Add files or folders (mp3, m4a, flac, opus, ogg, wav). Tracks are sorted by album and track number when available.
-- Form values apply to all selected tracks, or to all tracks if none is selected. Empty fields stay unchanged.
-- Double-click a track to override its values (marked `*`).
-- **Album mode** keeps the shared fields when you click a track.
-- Covers are converted to a square JPEG (crop or pad). WAV files get no cover.
-- **Convert all to** changes the format of everything you save.
-- Originals are never modified. Results go to `output/edited/`, and an earlier result with the same name is overwritten.
+A built-in audio editor for maintaining your music collection.
+
+Add individual files or entire folders and edit their metadata directly.
+
+### Supported formats
+
+MP3, M4A, FLAC, OPUS, OGG and WAV.
+
+### Editing features
+
+- Edit metadata for multiple tracks simultaneously.
+- Apply changes to all selected tracks, or to all tracks when nothing is selected.
+- Empty fields leave existing values unchanged.
+- Double-click individual tracks to override their metadata (marked with `*`).
+- Album mode keeps shared album information when switching between tracks.
+- Sort tracks by album and track number when available.
+
+### Track and disc numbering
+
+Missing track and disc numbers can be automatically looked up through the public Deezer API. No API key is required.
+
+Matching uses the track title, artist, album and duration. Only the missing number is written, while existing values are preserved.
+
+Files that could not be matched are listed in a warning.
+
+**Privacy note:** Track titles and artist names are sent to Deezer for matching. Please review its terms of use.
+
+### Album covers
+
+Add or replace album artwork. Images are automatically converted to square JPEG covers, using cropping or padding as needed.
+
+WAV files do not support embedded covers.
+
+### Saving and conversion
+
+- **Save over the originals:** Allows Save to overwrite the original files.
+- **Convert all to:** Converts all files being saved to the selected format.
+- By default, originals remain untouched.
+- Edited files are saved in `output/edited/`.
+- Previously edited files with the same name are overwritten.
+
+---
 
 ## CD export
 
-Output goes to `audio/cd-export/`.
+Prepare your music for burning to an audio CD.
 
-Double-click a folder in the library (★ = current session) or add your own files and folders. Export produces 44.1 kHz / 16-bit stereo:
+You can export directly from your downloaded library or add your own files and folders.
 
-- **FLAC** (default) keeps tags and cover.
-- **WAV** has limited tags and no cover.
+Double-click a library folder to select it. A ★ indicates a folder used in the current session.
 
-The app warns about missing metadata, duplicate track numbers and playlists longer than 80 minutes (which can be split into discs). Warnings can be turned off and restored with **Reset warnings**. The app prepares files only; burn them with your usual software.
+### Export formats
+
+| Format | Features |
+|---|---|
+| FLAC (default) | Preserves metadata and album covers |
+| WAV | Limited metadata support, no embedded covers |
+
+All exported audio is converted to:
+
+- 44.1 kHz sample rate
+- 16-bit resolution
+- Stereo
+
+### Automatic checks
+
+Before exporting, MediaFetch checks for:
+
+- Missing metadata.
+- Duplicate track numbers.
+- Playlists exceeding the 80-minute CD capacity.
+
+Long playlists can be split across multiple discs.
+
+Warnings can be disabled and restored using **Reset warnings**.
+
+**Note:** MediaFetch prepares the audio files. Actual CD burning is done using your preferred disc-burning software.
+
+---
+
+## File structure
+
+The output folders are organized automatically and can be customized for audio and video separately.
+
+```text
+output/
+├── audio/
+│   ├── downloaded/
+│   │   ├── albums-playlists/
+│   │   └── individually/
+│   ├── edited/
+│   └── cd-export/
+│
+└── video/
+    ├── playlists/
+    └── individually/
+```
+
+In Smart organization mode, additional `_Playlists/` folders contain M3U8 playlists and associated covers.
+
+When upgrading from an older version, move the previous `output/downloaded` folder into `output/audio/`.
+
+---
 
 ## Troubleshooting
 
-The current session log is in `.cache/latest.log`; **Save Log** keeps a timestamped copy next to it. Logs contain file names and paths, so check them before sharing.
+### YouTube downloads suddenly stop working
 
-<details>
-<summary>YouTube downloads fail</summary>
+First, try updating the underlying libraries:
 
-Run the launcher with `update` and check that Deno or Node.js is installed.
-</details>
+```bash
+./launch.sh update
+```
 
-<details>
-<summary>Windows Explorer still shows the old cover</summary>
+Also make sure Deno or Node.js is installed and available.
 
-Check the file in VLC, then clear thumbnails with Disk Cleanup. Explorer usually shows no cover for opus/ogg.
-</details>
+### Windows Explorer displays an old album cover
 
-<details>
-<summary>Something else</summary>
+Check the embedded cover in VLC first. If it is correct, clear the Windows thumbnail cache using Disk Cleanup.
 
-Read the log at the bottom of the window.
-</details>
+Explorer may not display album covers for OPUS and OGG files.
+
+### Something else isn't working?
+
+Check the log displayed at the bottom of the application window.
+
+The current session log is stored in:
+
+```text
+.cache/latest.log
+```
+
+Use **Save Log** to create a timestamped copy.
+
+Logs may contain file names and paths, so review them before sharing.
+
+---
 
 ## Disclaimer
 
-This is an independent media downloading and management tool built around [yt-dlp](https://github.com/yt-dlp/yt-dlp). It is not affiliated with, endorsed by, or officially connected to YouTube, Google, or any other content platform.
+MediaFetch is an independent media downloading and management tool built around [yt-dlp](https://github.com/yt-dlp/yt-dlp).
+
+It is not affiliated with, endorsed by, or officially connected to YouTube, Google, or any other content platform.
 
 **You are solely responsible for how you use this software.**
 
@@ -127,9 +321,9 @@ The developer does not encourage or condone copyright infringement, unauthorized
 
 This project is provided **"AS IS"**, without warranty of any kind. To the extent permitted by applicable law, the developer is not responsible for any misuse, damages, claims or legal consequences arising from its use.
 
-## Third-party components
+### Third-party components
 
-This project relies on external software, which remains subject to its own licenses and terms:
+MediaFetch relies on external software and libraries, each subject to its own licenses and terms:
 
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp)
 - [FFmpeg](https://ffmpeg.org/legal.html)
