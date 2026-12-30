@@ -24,7 +24,7 @@ When you close it, nothing keeps running: no service, no tray icon.
 > MediaFetch builds upon the original, human-developed concept and core
 > principles of its [legacy version](https://github.com/michaljef/MediaFetch/tree/old).
 > Version 2.0.0 and newer use extensive AI-assisted development.
-> [Read more about the development →](#ai-assisted-development)
+> [Read more about the development](#ai-assisted-development)
 
 ---
 
