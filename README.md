@@ -22,7 +22,7 @@ When you close it, nothing keeps running: no service, no tray icon.
 
 > [!NOTE]
 > MediaFetch builds upon the original, human-developed concept and core
-> principles of its [legacy version](https://github.com/michaljef/MediaFetch/tree/old).
+> principles of its [legacy version](https://github.com/michaljef/MediaFetch/tree/legacy).
 > Version 2.0.0 and newer use extensive AI-assisted development.
 > [Read more about the development](#ai-assisted-development)
 
@@ -156,7 +156,7 @@ of AI coding tools.
 
 The original concept, core workflow and fundamental design principles
 are human-made. They originate from the original MediaFetch, preserved
-in the [`old` branch](https://github.com/michaljef/MediaFetch/tree/old).
+in the [`old` branch](https://github.com/michaljef/MediaFetch/tree/legacy).
 
 The legacy application was developed primarily by its human author,
 with GitHub Copilot assistance during the final v1.1.0 release.
