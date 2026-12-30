@@ -41,7 +41,7 @@ Everything you need to download and manage your media, in one place.
 | Version | Lineage | Distribution | Key notes |
 |---|---|---|---|
 | **v1.0.0** | Human-made | Package-only (Windows, Linux, macOS) | Czech UI, incomplete features; baseline before v1.1.0 |
-| **v1.1.0** | Human-made | Package-only (Windows, Linux, macOS) | English UI, first stable full v1 release (documented below) |
+| **v1.1.0** | Human-made - With help of Copilot| Package-only (Windows, Linux, macOS) | English UI, first stable full v1 release (documented below) |
 | **v2.0.0** | Vibe-coded (Claude) | Superseded | Had Android bugs; replaced by v2.1.0 |
 | **v2.1.0** | Vibe-coded (Claude) | Official pre-release: `exe`, `deb`, `flatpak`, `apk` + package-only `bat`/`sh` | Current generation (see main branch) |
 
