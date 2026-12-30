@@ -308,7 +308,6 @@ output/
 └── video/
     ├── playlists/
     └── individually/
-
 ```
 
 In Smart organization mode, additional `_Playlists/` folders contain M3U8 playlists and associated covers.
