@@ -175,7 +175,7 @@ Higher Premium audio quality requires an active YouTube Premium account.
 
 **Windows note:** Firefox is generally the most reliable browser source. Chrome and Edge often prevent cookie reading on Windows.
 
-> [!warning]
+> [!CAUTION]
 > **Security warning:** Cookies provide access to your account. If you enable Remember cookies, an unencrypted copy is stored in `.cache/`. Never share this folder or commit it to a public repository. Using your main account with yt-dlp may also result in account restrictions. Consider using a secondary account.
 
 ### Library organization
