@@ -1,3 +1,4 @@
+> [!NOTE]
 > **Archived branch (`old`):** This branch documents the legacy **v1.x.x** line (human-made, Tkinter/Python). For the current release (**v2.1.0** pre-release, vibe-coded with Claude), switch to the main/default branch.
 
 # MediaFetch
@@ -53,7 +54,8 @@ Everything you need to download and manage your media, in one place.
 - **Tools & library:** v2.1.0 keeps compatibility with the `.library.json` index while adding broader media tools (video encoding, file metadata backup/undo, image utilities, format inspector) and library sync.
 - **Mobile:** v2.1.0 adds a native Android app (Kotlin/Compose) with bundled Python, `yt-dlp`, and FFmpeg; v1.x.x is desktop-only.
 
-> Note: The sections below describe the **v1.x.x** branch (primarily **v1.1.0**). **v1.0.0** had partial functionality and Czech localization.
+> [!NOTE]
+> The sections below describe the **v1.x.x** branch (primarily **v1.1.0**). **v1.0.0** had partial functionality and Czech localization.
 
 ---
 
@@ -170,6 +172,7 @@ Higher Premium audio quality requires an active YouTube Premium account.
 
 **Windows note:** Firefox is generally the most reliable browser source. Chrome and Edge often prevent cookie reading on Windows.
 
+> [!warning]
 > **Security warning:** Cookies provide access to your account. If you enable Remember cookies, an unencrypted copy is stored in `.cache/`. Never share this folder or commit it to a public repository. Using your main account with yt-dlp may also result in account restrictions. Consider using a secondary account.
 
 ### Library organization
@@ -376,3 +379,6 @@ MediaFetch relies on external software and libraries, each subject to its own li
 * [Mutagen](https://github.com/quodlibet/mutagen)
 * [Pillow](https://github.com/python-pillow/Pillow)
 * [Deno](https://github.com/denoland/deno) / [Node.js](https://github.com/nodejs/node)
+
+> [!NOTE]
+> Some of the text above was re-generated with help of an AI.
