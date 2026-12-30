@@ -1,5 +1,5 @@
 > [!NOTE]
-> **Archived branch (`old`):** This branch documents the legacy **v1.x.x** line (human-made, Tkinter/Python). For the current release (**v2.1.0** pre-release, vibe-coded with Claude), switch to the main/default branch.
+> **Archived branch (`legacy`):** This branch documents the legacy **v1.x.x** line (human-made, Tkinter/Python). For the current release (**v2.1.0** pre-release, vibe-coded with Claude), switch to the main/default branch.
 
 # MediaFetch - Legacy Version
 
