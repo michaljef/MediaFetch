@@ -18,6 +18,16 @@ When you close it, nothing keeps running: no service, no tray icon.
   <img src="assets/library.png" width="49%" alt="Library" />
 </p>
 
+---
+
+> [!NOTE]
+> MediaFetch builds upon the original, human-developed concept and core
+> principles of its [legacy version](https://github.com/michaljef/MediaFetch/tree/old).
+> Version 2.0.0 and newer use extensive AI-assisted development.
+> [Read more about the development →](#ai-assisted-development)
+
+---
+
 ## Download
 
 Get the latest version on the [Releases](https://github.com/michaljef/MediaFetch/releases) page.
@@ -103,6 +113,7 @@ English and Czech are complete. Slovak, German and Polish are prepared and wait 
 
 `MEDIAFETCH_HOME` sets another one. Settings and the library of the original version can be taken over in **Settings → General**.
 
+> [!caution]
 > **Security warning:** cookies give access to your account. A remembered copy is stored **unencrypted** in the data folder: whoever gets it is signed in as you.
 > Using your main account with yt-dlp may also lead to its restriction. Consider a secondary one.
 
@@ -134,6 +145,28 @@ Pushing a tag such as `v2.1.0` builds, checks and publishes a release.
 | `tests/shots.py` | screenshots of all pages; `--long` checks the layout with longer texts |
 
 Tests that need the internet or HandBrake are turned on with `MEDIAFETCH_TEST_NET=1` and `MEDIAFETCH_TEST_TOOLS=<folders with the programs>`.
+
+## AI-assisted development
+
+> [!NOTE]
+> **Vibe-coded. Human-conceived. Human-maintained.**
+
+MediaFetch 2.0.0 and newer versions were developed with extensive use
+of AI coding tools.
+
+The original concept, core workflow and fundamental design principles
+are human-made. They originate from the original MediaFetch, preserved
+in the [`old` branch](https://github.com/michaljef/MediaFetch/tree/old).
+
+The legacy application was developed primarily by its human author,
+with GitHub Copilot assistance during the final v1.1.0 release.
+
+The current version is a substantial evolution of that original project.
+Its implementation, architecture and feature set have grown considerably
+through AI-assisted development, but its foundations remain closely
+inspired by the original application.
+
+AI was used as a development tool, not as the origin of the project's idea.
 
 ## Licence
 
