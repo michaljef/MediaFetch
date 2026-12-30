@@ -156,7 +156,7 @@ of AI coding tools.
 
 The original concept, core workflow and fundamental design principles
 are human-made. They originate from the original MediaFetch, preserved
-in the [`old` branch](https://github.com/michaljef/MediaFetch/tree/legacy).
+in the [`legacy` branch](https://github.com/michaljef/MediaFetch/tree/legacy).
 
 The legacy application was developed primarily by its human author,
 with GitHub Copilot assistance during the final v1.1.0 release.
