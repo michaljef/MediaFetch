@@ -1,148 +1,120 @@
-# MediaFetch
+# Media Tool
 
-**Download. Organize. Enjoy.**
-
-One window for downloading video and music, keeping a music library, converting, encoding and editing metadata.
-When you close it, nothing keeps running: no service, no tray icon.
+A desktop app (Python, tkinter, yt-dlp, ffmpeg) with three tabs: **Download** from YouTube and YouTube Music, edit **Metadata & covers**, and **CD export**.
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
-![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Android-lightgrey)
+![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)
 
-<p align="center"><img src="assets/home.png" width="90%" alt="Home page with a loaded video, quality and format options" /></p>
-<p align="center">
-  <img src="assets/queue.png" width="49%" alt="Queue with downloads, encoding and conversion" />
-  <img src="assets/tags.png" width="49%" alt="Editing the tags of an album" />
-</p>
-<p align="center">
-  <img src="assets/tools.png" width="49%" alt="Tools" />
-  <img src="assets/library.png" width="49%" alt="Library" />
-</p>
+> [!IMPORTANT]
+> Only download content you own or are otherwise allowed to download. See the [Disclaimer](#disclaimer).
+
+**Contents:** [Quick start](#quick-start) · [Folders](#folders) · [Download](#download) · [Metadata & covers](#metadata--covers) · [CD export](#cd-export) · [Troubleshooting](#troubleshooting) · [Disclaimer](#disclaimer)
+
+## Quick start
+
+| System | Command |
+|---|---|
+| Windows | double-click `launch.bat` |
+| Linux / macOS | `chmod +x launch.sh && ./launch.sh` |
+
+The launcher checks for dependencies, installs missing ones and starts the app. To update the libraries (try this first when downloads stop working), run it with `update`, for example `launch.bat update`.
+
+**Requirements:** Python 3.10+ with tkinter, FFmpeg (with ffprobe), Deno or a recent Node.js, and the packages in `engine/requirements.txt`. Windows installation uses `winget`, macOS uses Homebrew, Linux uses apt, dnf, pacman, zypper or apk.
+
+## Folders
+
+```
+output/audio/                     (changeable: Audio folder)
+  downloaded/albums-playlists/    <album or playlist>/
+      _Playlists/                 <playlist>.m3u8 + .jpg (smart mode)
+  downloaded/individually/
+  edited/   cd-export/
+output/video/                     (changeable: Video folder)
+  playlists/<playlist>/   individually/
+```
+
+Upgrading: move the old `output/downloaded` into `output/audio/`.
+
+## Track and disc numbers
+
+Missing numbers are looked up in the public [Deezer API](https://developers.deezer.com/api) (no key needed) by title, artist, album and length. Only the plain number is written and existing values are kept. Title and artist are sent to Deezer; check its terms of use. Files that could not be numbered are listed in a warning.
 
 ## Download
 
-Get the latest version on the [Releases](https://github.com/michaljef/MediaFetch/releases) page.
+1. Paste one or more links, one per line (video, playlist, album, YT Music).
+2. Choose **Audio** or **Video** and the format or resolution.
+3. Set the options (metadata, cover, playlist items such as `1-5,8`).
+4. Click **Download**. The last used settings are remembered.
 
-| System | How to start |
-|---|---|
-| Windows | Unpack the ZIP and start `MediaFetch.exe` |
-| Ubuntu 22.04+, Debian 12+ | `sudo apt install ./mediafetch_<version>_amd64.deb` |
-| Other Linux | `flatpak install MediaFetch-<version>-linux-x86_64.flatpak`, then start it from the menu |
-| Android 10+ | Install the `arm64-v8a` APK. No Termux needed |
-| macOS | Run it from the source code, see below. Not tested there yet |
+The `best` audio format avoids unnecessary re-encoding. A higher bitrate setting cannot improve the source.
 
-The Flatpak has FFmpeg and Deno inside, but it only sees your Downloads, Music, Videos and Pictures. HandBrake, ExifTool and signing in with browser
-cookies need the DEB or the source code; a `cookies.txt` file works everywhere.
+### Login and cookies
 
-### From the source code
+Login is optional. Pick a browser, or `cookies.txt` and select the file. The **[?]** icon explains how to export it, and **Verify cookies** tests the login. Higher Premium quality requires a YouTube Premium account. Firefox is usually the most reliable browser source, as Chrome and Edge on Windows often block cookie reading.
 
-You need Python 3.10 or newer. Start `launch.bat` on Windows or `./launch.sh` on Linux and macOS.
-The launcher creates `.venv` and installs the packages by itself.
+> [!WARNING]
+> Cookies give access to your account. "Remember cookies" stores an **unencrypted** copy in `.cache/`. Never share or commit it. Using an account with yt-dlp can get it restricted, so consider a secondary one.
 
-| Option | What it does |
-|---|---|
-| `--console` | keeps a terminal open with the output |
-| `--reinstall` | installs the packages again |
+### Organization
 
-### Helper programs
+**Standard (default):** playlists and albums go to `albums-playlists/<name>/N - title [id]`, singles to `individually/`.
 
-**Settings → Components** finds them on your system and can install the missing ones:
+**Smart organization:** tracks go to their real album folder (without an album tag, to a folder named after the playlist), and regular playlists also get an M3U8 in `_Playlists/`.
 
-| Program | Used for | Needed |
-|---|---|---|
-| FFmpeg | joining, conversion, tags, covers | yes |
-| Deno or Node.js | without it YouTube offers only some formats | recommended |
-| HandBrakeCLI | video encoder | no |
-| ExifTool | metadata of photos, videos and PDFs | no |
-| c2patool | content origin records (C2PA) | no |
+In both modes a playlist position is never written as a track number.
 
-## What it can do
+**Existing files** are detected by video ID and checked for type, format, quality and integrity (index: `downloaded/.library.json`). Standard mode looks in the target folder, smart mode in the whole library. An unsuitable file is kept and the new one gets a suffix. A damaged one is renamed to `.broken`. **Force re-download** overwrites the file with the same name.
 
-- **Home**: a link or a search, preview, choice of quality, codec, subtitles, a part of the video and playlist items.
-  Metadata and the cover can be edited **before the download**.
-- **Music**: Standard layout (a folder per playlist) or Smart (by album, no duplicates), M3U8 playlists, track numbers from Deezer.
-  It uses the same `.library.json` index as the original MediaFetch.
-- **Queue**: downloads, conversions, encoding and tag edits in one place, with pause and history. Unfinished jobs are still there after a restart, paused.
-- **Library**: downloaded folders, duplicates, syncing a playlist with its source. It never deletes files.
-- **Tools**: converter, HandBrake encoder with profiles, music tags, file metadata with backup and undo, images (conversion, Discord version, ZIP),
-  format inspector, CD export with an 80-minute check.
-- **Log**: live output that can be saved to a file. Cookies are never written to it.
+A partial or failed run merges into the existing M3U8 and does not shorten it. Run the same link again to update it; existing tracks are not downloaded.
 
-Ctrl+K searches pages, tools and links. A file or a link can be dropped anywhere in the window.
+## Metadata & covers
 
-## Updating yt-dlp
+- **Look up numbers** writes missing track/disc numbers straight into the files (after a confirmation), not into the form.
+- "Save over the originals" makes **Save** overwrite the source files.
+- Add files or folders (mp3, m4a, flac, opus, ogg, wav). Tracks are sorted by album and track number when available.
+- Form values apply to all selected tracks, or to all tracks if none is selected. Empty fields stay unchanged.
+- Double-click a track to override its values (marked `*`).
+- **Album mode** keeps the shared fields when you click a track.
+- Covers are converted to a square JPEG (crop or pad). WAV files get no cover.
+- **Convert all to** changes the format of everything you save.
+- Originals are never modified. Results go to `output/edited/`, and an earlier result with the same name is overwritten.
 
-**Settings → Components → Check.** It works in the packaged application too: the new version is downloaded from PyPI, its checksum is verified
-and it is used immediately, without a restart. You can always go back to the bundled version.
+## CD export
 
-## Android
+Output goes to `audio/cd-export/`.
 
-<p align="center">
-  <img src="assets/android-home.png" width="30%" alt="Android: a loaded video" />
-  <img src="assets/android-settings.png" width="30%" alt="Android: settings" />
-</p>
+Double-click a folder in the library (★ = current session) or add your own files and folders. Export produces 44.1 kHz / 16-bit stereo:
 
-A separate native app (Kotlin, Compose) in [android](android/). Python, yt-dlp and FFmpeg are inside and yt-dlp updates itself.
-It downloads video, audio and playlists, accepts links shared from other apps, edits metadata before the download, converts and edits tags.
-Results go to `Downloads/MediaFetch`. The notification and its service exist only while something is being downloaded.
+- **FLAC** (default) keeps tags and cover.
+- **WAV** has limited tags and no cover.
 
-## Languages
+The app warns about missing metadata, duplicate track numbers and playlists longer than 80 minutes (which can be split into discs). Warnings can be turned off and restored with **Reset warnings**. The app prepares files only; burn them with your usual software.
 
-English and Czech are complete. Slovak, German and Polish are prepared and wait for translators. The language follows the system and can be changed in
-**Settings → General** without a restart. The desktop and the Android app share the same translations.
+## Troubleshooting
 
-**You can help without knowing programming:** [CONTRIBUTING_TRANSLATIONS.md](CONTRIBUTING_TRANSLATIONS.md).
+The current session log is in `.cache/latest.log`; **Save Log** keeps a timestamped copy next to it. Logs contain file names and paths, so check them before sharing.
 
-## Where the data is
+<details>
+<summary>YouTube downloads fail</summary>
 
-| Started | Folder |
-|---|---|
-| from the source code | `.cache` in the project |
-| packaged, Windows | `%APPDATA%\MediaFetch` |
-| packaged, macOS | `~/Library/Application Support/MediaFetch` |
-| packaged, Linux | `~/.local/share/MediaFetch` |
+Run the launcher with `update` and check that Deno or Node.js is installed.
+</details>
 
-`MEDIAFETCH_HOME` sets another one. Settings and the library of the original version can be taken over in **Settings → General**.
+<details>
+<summary>Windows Explorer still shows the old cover</summary>
 
-> **Security warning:** cookies give access to your account. A remembered copy is stored **unencrypted** in the data folder: whoever gets it is signed in as you.
-> Using your main account with yt-dlp may also lead to its restriction. Consider a secondary one.
+Check the file in VLC, then clear thumbnails with Disk Cleanup. Explorer usually shows no cover for opus/ogg.
+</details>
 
-## Limitations
+<details>
+<summary>Something else</summary>
 
-- DRM-protected content cannot be downloaded.
-- Chrome and Edge encrypt cookies on Windows. Firefox or a `cookies.txt` file is more reliable.
-
-## Development
-
-```
-python -m pip install -r requirements-dev.txt
-python -m pytest tests
-python localization/translations.py check
-python packaging/build.py
-```
-
-The last command builds `dist/MediaFetch`, starts the finished program, tries a yt-dlp update in it and packs a ZIP. Build on the system you build for.
-The Android app: `cd android`, then `./gradlew assembleDebug`. A signed `assembleRelease` needs the key, see `android/app/build.gradle.kts`.
-Linux packages: `python packaging/build.py --no-archive`, then `sh packaging/linux/deb.sh`; the Flatpak manifest is next to it.
-Pushing a tag such as `v2.1.0` builds, checks and publishes a release.
-
-| Where | What |
-|---|---|
-| `mediafetch/core` | downloading, library, conversion, metadata, queue. Must not import Qt |
-| `mediafetch/ui` | connects the core with the window |
-| `mediafetch/qml` | the look: `kit` has shared controls, `pages` the pages |
-| `localization` | translations, the tool for them and the glossary |
-| `tests/shots.py` | screenshots of all pages; `--long` checks the layout with longer texts |
-
-Tests that need the internet or HandBrake are turned on with `MEDIAFETCH_TEST_NET=1` and `MEDIAFETCH_TEST_TOOLS=<folders with the programs>`.
-
-## Licence
-
-MediaFetch is free software under the [GNU General Public License v3.0](LICENSE).
+Read the log at the bottom of the window.
+</details>
 
 ## Disclaimer
 
-MediaFetch is an independent tool built around [yt-dlp](https://github.com/yt-dlp/yt-dlp).
-It is not affiliated with, endorsed by, or officially connected to YouTube, Google, or any other content platform.
+This is an independent media downloading and management tool built around [yt-dlp](https://github.com/yt-dlp/yt-dlp). It is not affiliated with, endorsed by, or officially connected to YouTube, Google, or any other content platform.
 
 **You are solely responsible for how you use this software.**
 
@@ -153,15 +125,14 @@ It is not affiliated with, endorsed by, or officially connected to YouTube, Goog
 
 The developer does not encourage or condone copyright infringement, unauthorized distribution or misuse.
 
-This project is provided **"AS IS"**, without warranty of any kind. To the extent permitted by applicable law, the developer is not responsible for any misuse,
-damages, claims or legal consequences arising from its use.
+This project is provided **"AS IS"**, without warranty of any kind. To the extent permitted by applicable law, the developer is not responsible for any misuse, damages, claims or legal consequences arising from its use.
 
-### Third-party components
+## Third-party components
 
-Each has its own licence and terms: [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org/legal.html), [HandBrake](https://github.com/HandBrake/HandBrake),
-[Qt for Python](https://doc.qt.io/qtforpython-6/), [Mutagen](https://github.com/quodlibet/mutagen), [Pillow](https://github.com/python-pillow/Pillow),
-[pikepdf](https://github.com/pikepdf/pikepdf), [ExifTool](https://exiftool.org/), [c2patool](https://github.com/contentauth/c2pa-rs), [Deno](https://github.com/denoland/deno), [Node.js](https://github.com/nodejs/node).
+This project relies on external software, which remains subject to its own licenses and terms:
 
-The Android app contains [youtubedl-android](https://github.com/JunkFood02/youtubedl-android) (GPL-3.0).
-
-Screenshots show *Big Buck Bunny* (c) Blender Foundation, CC BY 3.0.
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp)
+- [FFmpeg](https://ffmpeg.org/legal.html)
+- [Mutagen](https://github.com/quodlibet/mutagen)
+- [Pillow](https://github.com/python-pillow/Pillow)
+- [Deno](https://github.com/denoland/deno) / [Node.js](https://github.com/nodejs/node)
