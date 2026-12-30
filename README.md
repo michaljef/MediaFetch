@@ -11,6 +11,29 @@ Everything you need to download and manage your media, in one place.
 
 ---
 
+<table>
+  <tr>
+    <td align="center">
+      <img src="assets/downloader-preview.png" width="100%" />
+      <sub>Download</sub>
+    </td>
+    <td align="center">
+      <img src="assets/editor-preview.png" width="100%" />
+      <sub>Metadata & Covers</sub>
+    </td>
+  </tr>
+</table>
+<table>
+  <tr>
+    <td align="center">
+      <img src="assets/v1.0,v1.1v2.1.png" width="100%" />
+      <sub>v1.0.0; v1.1.0 & v2.1.0 differences</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
 ## What can it do?
 
 ### Download videos and music
